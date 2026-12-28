@@ -1,0 +1,231 @@
+package de.blaintino.pipes.ui
+
+import android.os.Looper
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.ViewModelProvider
+import de.blaintino.pipes.MainActivity
+import de.blaintino.pipes.SpielViewModel
+import de.blaintino.pipes.logik.Rechner
+import de.blaintino.pipes.logik.drehen
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Die Gesten auf dem Spielfeld, ohne Gerät nachgestellt. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w412dp-h915dp-xxhdpi")
+class BedienungTest {
+
+    @get:Rule
+    val regel = createAndroidComposeRule<MainActivity>()
+
+    private val modell get() = ViewModelProvider(regel.activity)[SpielViewModel::class.java]
+    private val spiel get() = modell.spiel!!
+
+    @Before
+    fun neuesRaetsel() {
+        // Jeder Test beginnt mit einem frischen 5×5-Feld, egal was gespeichert war.
+        regel.runOnUiThread { modell.neu(5, 5) }
+        warten(5)
+    }
+
+    private fun warten(seite: Int) {
+        bisFertig { modell.spiel?.breite == seite && !modell.erzeugtGerade }
+        regel.waitForIdle()
+    }
+
+    /** Erzeugt wird im Hintergrund; das Ergebnis kommt über die Hauptschleife zurück. */
+    private fun bisFertig(fertig: () -> Boolean) {
+        regel.waitUntil(20_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            fertig()
+        }
+    }
+
+    /** Mitte der Kachel [feld] in Koordinaten der Wurzel. */
+    private fun ort(feld: Int): Offset {
+        val knoten = regel.onNodeWithTag("spielfeld").fetchSemanticsNode()
+        val rechner = Rechner(
+            spiel.breite, spiel.hoehe,
+            knoten.size.width.toFloat(), knoten.size.height.toFloat(),
+            regel.activity.resources.displayMetrics.density,
+        )
+        val sicht = modell.ansicht ?: rechner.start()
+        return knoten.positionInRoot + Offset(
+            knoten.size.width / 2f + (feld % spiel.breite + 0.5f - sicht.x) * sicht.zelle,
+            knoten.size.height / 2f + (feld / spiel.breite + 0.5f - sicht.y) * sicht.zelle,
+        )
+    }
+
+    private fun fixierKnopf() =
+        regel.onNodeWithContentDescription("Fixieren").fetchSemanticsNode().boundsInRoot.center
+
+    @Test
+    fun antippenDreht() {
+        val vorher = spiel.maske(7)
+        val punkt = ort(7)
+        regel.onRoot().performTouchInput { down(punkt); up() }
+        regel.waitForIdle()
+        assertEquals(drehen(vorher), spiel.maske(7))
+        assertEquals(1, spiel.zuege)
+    }
+
+    @Test
+    fun haltenUndMitZweitemFingerAntippenFixiert() {
+        val vorher = spiel.maske(3)
+        val knopf = fixierKnopf()
+        val punkt = ort(3)
+        regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
+        regel.waitForIdle()
+        assertTrue(spiel.istFest(3))
+        assertEquals(vorher, spiel.maske(3))
+
+        // Ohne Halten dreht ein fixiertes Feld nicht.
+        regel.onRoot().performTouchInput { down(punkt); up() }
+        regel.waitForIdle()
+        assertEquals(vorher, spiel.maske(3))
+
+        regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
+        regel.waitForIdle()
+        assertFalse(spiel.istFest(3))
+    }
+
+    @Test
+    fun langesDrueckenFixiertNicht() {
+        val punkt = ort(3)
+        regel.onRoot().performTouchInput { down(punkt); advanceEventTime(2_000); up() }
+        regel.waitForIdle()
+        assertFalse(spiel.istFest(3))
+        assertEquals(1, spiel.zuege)
+    }
+
+    @Test
+    fun ziehenDrehtNicht() {
+        val punkt = ort(12)
+        regel.onRoot().performTouchInput { down(punkt); moveBy(Offset(120f, 0f)); up() }
+        regel.waitForIdle()
+        assertEquals(0, spiel.zuege)
+    }
+
+    @Test
+    fun abgebrocheneGesteDrehtNicht() {
+        val punkt = ort(12)
+        regel.onRoot().performTouchInput { down(punkt); cancel() }
+        regel.waitForIdle()
+        assertEquals(0, spiel.zuege)
+    }
+
+    @Test
+    fun zweiFingerZoomen() {
+        regel.runOnUiThread { modell.neu(15, 15) }
+        warten(15)
+        val mitte = ort(7 * 15 + 7)
+        regel.onRoot().performTouchInput {
+            down(0, mitte - Offset(200f, 0f))
+            down(1, mitte + Offset(200f, 0f))
+            repeat(5) {
+                updatePointerBy(0, Offset(20f, 0f))
+                updatePointerBy(1, Offset(-20f, 0f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+        regel.waitForIdle()
+        // 15×15 beginnt bei 44 dp = 132 px; zusammengeführte Finger verkleinern.
+        assertTrue(modell.ansicht!!.zelle < 130f)
+        assertEquals(0, spiel.zuege)
+    }
+
+    private fun stiftTippen(punkt: Offset, taste: Int) {
+        fun ereignis(aktion: Int, zustand: Int, zeit: Long) {
+            val art = MotionEvent.PointerProperties().apply {
+                id = 0
+                toolType = MotionEvent.TOOL_TYPE_STYLUS
+            }
+            val lage = MotionEvent.PointerCoords().apply {
+                x = punkt.x
+                y = punkt.y
+                pressure = 1f
+                size = 1f
+            }
+            val e = MotionEvent.obtain(
+                1_000, 1_000 + zeit, aktion, 1, arrayOf(art), arrayOf(lage),
+                0, zustand, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0,
+            )
+            regel.activity.window.decorView.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        regel.runOnUiThread {
+            ereignis(MotionEvent.ACTION_DOWN, taste, 0)
+            ereignis(MotionEvent.ACTION_UP, 0, 50)
+        }
+        regel.waitForIdle()
+    }
+
+    @Test
+    fun stiftOhneTasteDreht() {
+        stiftTippen(ort(3), 0)
+        assertEquals(1, spiel.zuege)
+        assertFalse(spiel.istFest(3))
+    }
+
+    @Test
+    fun stiftMitTasteFixiert() {
+        stiftTippen(ort(3), MotionEvent.BUTTON_STYLUS_PRIMARY)
+        assertTrue(spiel.istFest(3))
+        assertEquals(0, spiel.zuege)
+    }
+
+    @Test
+    fun stiftMitZweiterTasteFixiert() {
+        stiftTippen(ort(3), MotionEvent.BUTTON_STYLUS_SECONDARY)
+        assertTrue(spiel.istFest(3))
+    }
+
+    @Test
+    fun stiftMitSekundaertasteFixiert() {
+        stiftTippen(ort(3), MotionEvent.BUTTON_SECONDARY)
+        assertTrue(spiel.istFest(3))
+    }
+
+    @Test
+    fun verwerfenFragtNach() {
+        val punkt = ort(7)
+        regel.onRoot().performTouchInput { down(punkt); up() }
+        regel.onNodeWithText("9×9").performClick()
+        regel.onNodeWithText("Weiterspielen").performClick()
+        regel.waitForIdle()
+        assertEquals(5, spiel.breite)
+        regel.onNodeWithText("9×9").performClick()
+        regel.onNodeWithText("Verwerfen").performClick()
+        warten(9)
+    }
+
+    @Test
+    fun eigeneGroesseErstellen() {
+        regel.onNodeWithText("Eigene").performClick()
+        regel.onNodeWithContentDescription("Breite erhöhen").performClick()
+        regel.onNodeWithContentDescription("Höhe verringern").performClick()
+        regel.onNodeWithText("Rätsel erstellen").performClick()
+        bisFertig { spiel.breite == 6 && spiel.hoehe == 4 }
+    }
+}

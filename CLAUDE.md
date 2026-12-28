@@ -21,7 +21,7 @@ Vorher Plan vorlegen und offene Punkte klären.
 
 ## CI und Signatur
 
-- `vorlage/build-apk.yml` nach `.github/workflows/` legen, sobald es App-Code gibt.
+- CI: `.github/workflows/build-apk.yml`.
 - `versionCode` aus der Umgebungsvariable `VERSION_CODE` (= `github.run_number`).
 - Signatur nur aus `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD`; in der CI aus den Repo-Secrets (`ANDROID_KEYSTORE_BASE64` usw.), gemeinsamer
