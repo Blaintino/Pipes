@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Pipes Spielbildschirm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+a{color:#38d6c4}a:hover{color:#8cf0e4}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; box-sizing: border-box; padding: 24px 16px 16px; display: flex; flex-direction: column; gap: 12px; background: #11151d; color: #eef2f8; font-family: Roboto, system-ui, sans-serif">
+  <div style="display: flex; justify-content: space-between; align-items: baseline">
+    <h1 style="margin: 0; font-size: 32px; font-weight: 700">Pipes</h1>
+    <div style="font-size: 15px; color: #a9b4c6">Züge: {{moves}}</div>
+  </div>
+  <div style="display: flex; gap: 8px">
+    <sc-for list="{{sizes}}" as="s" hint-placeholder-count="3">
+      <button type="button" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="flex: 1; height: 44px; border-radius: 22px; border: 1px solid #44506a; background: {{s.bg}}; color: {{s.fg}}; font-size: 15px; font-weight: 500">{{s.label}}</button>
+    </sc-for>
+  </div>
+  <div ref="{{view}}" onTouchStart="{{touchStart}}" onTouchMove="{{touchMove}}" onTouchEnd="{{touchEnd}}" style="flex: 1; min-height: 0; width: 358px; overflow: auto; touch-action: pan-x pan-y; color-scheme: dark; scrollbar-width: thin; border: 1px solid #2b3448; border-radius: 8px">
+    <div style="display: grid; grid-template-columns: {{columns}}; grid-auto-rows: {{rowSize}}; gap: 2px; width: max-content; margin: 0 auto">
+      <sc-for list="{{cells}}" as="c" hint-placeholder-count="225">
+        <button type="button" onClick="{{c.key}}" onPointerDown="{{c.down}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.cancel}}" onContextMenu="{{c.menu}}" aria-label="{{c.label}}" style="padding: 0; border: 0; border-radius: 4px; background: {{c.tile}}; width: 100%; height: 100%; min-width: 0; min-height: 0; display: block; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none">
+          <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style="display: block; pointer-events: none">
+            <path d="{{c.d}}" stroke="{{c.color}}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+            <sc-if value="{{c.isEnd}}" hint-placeholder-val="{{false}}">
+              <circle cx="50" cy="50" r="21" fill="{{c.color}}"></circle>
+            </sc-if>
+            <sc-if value="{{c.isSource}}" hint-placeholder-val="{{false}}">
+              <rect x="24" y="24" width="52" height="52" rx="12" fill="#ffc857"></rect>
+            </sc-if>
+          </svg>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+  <div role="status" style="text-align: center; font-size: 15px; font-weight: 500; color: {{statusColor}}">{{status}}</div>
+  <div style="display: flex; gap: 8px">
+    <button type="button" onPointerDown="{{holdStart}}" onPointerUp="{{holdEnd}}" onPointerCancel="{{holdEnd}}" onContextMenu="{{noMenu}}" aria-pressed="{{holding}}" style="flex: 1; height: 56px; border-radius: 28px; border: 2px solid #c8922a; background: {{lockBg}}; color: #ffffff; font-size: 16px; font-weight: 500; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none">{{lockText}}</button>
+    <button type="button" onClick="{{zoomOut}}" aria-label="Verkleinern" style="width: 56px; height: 56px; border-radius: 28px; border: 1px solid #44506a; background: transparent; color: #eef2f8; font-size: 24px">−</button>
+    <button type="button" onClick="{{zoomIn}}" aria-label="Vergrößern" style="width: 56px; height: 56px; border-radius: 28px; border: 1px solid #44506a; background: transparent; color: #eef2f8; font-size: 24px">+</button>
+  </div>
+  <div style="display: flex; gap: 8px">
+    <button type="button" onClick="{{fresh}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: #38d6c4; color: #06201d; font-size: 15px; font-weight: 700">Neues Rätsel</button>
+    <button type="button" onClick="{{solve}}" style="flex: 1; height: 48px; border: 1px solid #44506a; border-radius: 24px; background: transparent; color: #eef2f8; font-size: 15px">Lösung zeigen</button>
+  </div>
+  <sc-if value="{{panel}}" hint-placeholder-val="{{false}}">
+    <div role="dialog" aria-label="Eigene Größe" style="position: absolute; inset: 0; background: rgba(5, 8, 12, 0.75); display: flex; align-items: flex-end">
+      <div style="width: 100%; box-sizing: border-box; background: #1c2230; border-radius: 24px 24px 0 0; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font-size: 20px; text-align: center">Eigene Größe</h2>
+        <div style="display: flex; justify-content: space-around">
+          <sc-for list="{{knobs}}" as="k" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+              <div style="font-size: 15px; color: #a9b4c6">{{k.label}}</div>
+              <div role="slider" tabindex="0" aria-label="{{k.label}}" aria-valuemin="3" aria-valuemax="50" aria-valuenow="{{k.value}}" onPointerDown="{{k.down}}" onPointerMove="{{k.move}}" onPointerUp="{{k.up}}" onPointerCancel="{{k.up}}" onKeyDown="{{k.keys}}" style="width: 144px; height: 144px; border-radius: 72px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none">
+                <svg viewBox="0 0 100 100" width="144" height="144" aria-hidden="true" style="display: block; pointer-events: none">
+                  <circle cx="50" cy="50" r="46" fill="#2b3448" stroke="#55627e" stroke-width="3"></circle>
+                  <g transform="rotate({{k.angle}} 50 50)"><path d="M50 7L50 22" stroke="#38d6c4" stroke-width="7" stroke-linecap="round"></path></g>
+                  <text x="50" y="61" text-anchor="middle" font-size="32" font-weight="700" fill="#ffffff">{{k.value}}</text>
+                </svg>
+              </div>
+              <div style="display: flex; gap: 12px">
+                <button type="button" onClick="{{k.less}}" aria-label="{{k.lessLabel}}" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid #55627e; background: transparent; color: #eef2f8; font-size: 22px">−</button>
+                <button type="button" onClick="{{k.more}}" aria-label="{{k.moreLabel}}" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid #55627e; background: transparent; color: #eef2f8; font-size: 22px">+</button>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <button type="button" onClick="{{create}}" style="height: 52px; border: 0; border-radius: 26px; background: #38d6c4; color: #06201d; font-size: 16px; font-weight: 700">Rätsel erstellen</button>
+        <button type="button" onClick="{{close}}" style="height: 48px; border: 0; background: transparent; color: #a9b4c6; font-size: 15px">Abbrechen</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ...this.make(15, 15, 7), cell: 44, holding: false, panel: false, pw: 15, ph: 25 };
+    this.downs = {};
+    this.view = (el) => { if (el && el !== this.el) { this.el = el; setTimeout(() => this.center(), 0); } };
+  }
+  center() {
+    if (!this.el) return;
+    this.el.scrollLeft = (this.el.scrollWidth - this.el.clientWidth) / 2;
+    this.el.scrollTop = (this.el.scrollHeight - this.el.clientHeight) / 2;
+  }
+  zoom(size) {
+    const { w, cell } = this.state;
+    const next = Math.max(this.fit(w), Math.min(72, Math.round(size)));
+    if (next === cell) return;
+    const el = this.el;
+    const rx = el ? (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth : 0.5;
+    const ry = el ? (el.scrollTop + el.clientHeight / 2) / el.scrollHeight : 0.5;
+    this.setState({ cell: next });
+    setTimeout(() => {
+      if (!el) return;
+      el.scrollLeft = rx * el.scrollWidth - el.clientWidth / 2;
+      el.scrollTop = ry * el.scrollHeight - el.clientHeight / 2;
+    }, 0);
+  }
+  toggleLock(i) {
+    const locked = { ...this.state.locked };
+    if (locked[i]) delete locked[i]; else locked[i] = true;
+    this.setState({ locked });
+  }
+  act(i, lock) {
+    const { masks, moves, locked } = this.state;
+    if (this.isSolved(this.connected())) return;
+    if (lock) { this.toggleLock(i); return; }
+    if (locked[i]) return;
+    const next = masks.slice();
+    next[i] = this.rot(next[i]);
+    this.setState({ masks: next, moves: moves + 1 });
+  }
+  hold(value) {
+    this.holding = value;
+    this.setState({ holding: value });
+  }
+  boardTouches(e) {
+    return Array.from(e.touches).filter((t) => this.el && this.el.contains(t.target));
+  }
+  distance([a, b]) {
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+  make(w, h, seed) {
+    let s = seed;
+    const rnd = (k) => { s = (s * 48271) % 2147483647; return s % k; };
+    const sol = new Array(w * h).fill(0);
+    const mid = this.middle(w, h);
+    const seen = { [mid]: true };
+    const edges = [];
+    const add = (i) => {
+      const x = i % w, y = Math.floor(i / w);
+      if (y > 0) edges.push([i, i - w, 1, 4]);
+      if (x < w - 1) edges.push([i, i + 1, 2, 8]);
+      if (y < h - 1) edges.push([i, i + w, 4, 1]);
+      if (x > 0) edges.push([i, i - 1, 8, 2]);
+    };
+    add(mid);
+    while (edges.length) {
+      const [a, b, da, db] = edges.splice(rnd(edges.length), 1)[0];
+      if (seen[b]) continue;
+      seen[b] = true;
+      sol[a] |= da;
+      sol[b] |= db;
+      add(b);
+    }
+    const masks = sol.map((m) => {
+      let r = m;
+      for (let t = rnd(4); t > 0; t--) r = this.rot(r);
+      return r;
+    });
+    return { w, h, seed, sol, masks, moves: 0, locked: {} };
+  }
+  middle(w, h) { return Math.floor(h / 2) * w + Math.floor(w / 2); }
+  fit(w) { return Math.max(4, Math.floor((356 - 2 * (w - 1)) / w)); }
+  clamp(v) { return Math.max(3, Math.min(50, v)); }
+  start_(w, h) {
+    const cell = w <= 9 ? Math.min(72, this.fit(w)) : 44;
+    this.setState({ ...this.make(w, h, this.state.seed + w * 53 + h), cell, panel: false });
+    setTimeout(() => this.center(), 0);
+  }
+  rot(m) { return ((m << 1) | (m >> 3)) & 15; }
+  connected() {
+    const { w, h, masks } = this.state;
+    const mid = this.middle(w, h);
+    const on = { [mid]: true };
+    const todo = [mid];
+    while (todo.length) {
+      const i = todo.pop();
+      const x = i % w, y = Math.floor(i / w);
+      const next = [[y > 0, i - w, 1, 4], [x < w - 1, i + 1, 2, 8], [y < h - 1, i + w, 4, 1], [x > 0, i - 1, 8, 2]];
+      for (const [ok, j, a, b] of next) {
+        if (ok && !on[j] && (masks[i] & a) && (masks[j] & b)) { on[j] = true; todo.push(j); }
+      }
+    }
+    return on;
+  }
+  isSolved(on) {
+    const { w, h, masks } = this.state;
+    return Object.keys(on).length === w * h && masks.every((m, i) => {
+      const x = i % w, y = Math.floor(i / w);
+      return (!(m & 1) || (y > 0 && (masks[i - w] & 4))) &&
+        (!(m & 2) || (x < w - 1 && (masks[i + 1] & 8))) &&
+        (!(m & 4) || (y < h - 1 && (masks[i + w] & 1))) &&
+        (!(m & 8) || (x > 0 && (masks[i - 1] & 2)));
+    });
+  }
+  renderVals() {
+    const { w, h, seed, masks, moves, locked, cell, holding, panel, pw, ph } = this.state;
+    const on = this.connected();
+    const solved = this.isSolved(on);
+    const mid = this.middle(w, h);
+    const cells = masks.map((m, i) => {
+      let d = '';
+      if (m & 1) d += 'M50 50L50 0';
+      if (m & 2) d += 'M50 50L100 50';
+      if (m & 4) d += 'M50 50L50 100';
+      if (m & 8) d += 'M50 50L0 50';
+      return {
+        d,
+        color: on[i] ? '#38d6c4' : '#8490a6',
+        tile: locked[i] ? '#6a4a0e' : (i === mid ? '#2b3448' : '#1c2230'),
+        isEnd: [1, 2, 4, 8].includes(m) && i !== mid,
+        isSource: i === mid,
+        label: 'Zeile ' + (Math.floor(i / w) + 1) + ', Spalte ' + (i % w + 1) + (on[i] ? ', verbunden' : ', nicht verbunden') + (locked[i] ? ', fixiert' : ''),
+        key: (e) => { if (e.detail === 0) this.act(i, e.shiftKey); },
+        down: (e) => {
+          this.pointer = e.pointerType;
+          const pen = e.pointerType === 'pen';
+          const barrel = pen && (e.button === 2 || (e.buttons & 2) !== 0);
+          if (e.button === 0 || barrel) this.downs[e.pointerId] = { i, x: e.clientX, y: e.clientY, barrel };
+        },
+        up: (e) => {
+          const start = this.downs[e.pointerId];
+          delete this.downs[e.pointerId];
+          if (start && start.i === i && Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 10) this.act(i, this.holding || start.barrel);
+        },
+        cancel: (e) => { delete this.downs[e.pointerId]; },
+        menu: (e) => {
+          e.preventDefault();
+          if (e.button === 2 && this.pointer !== 'pen') this.act(i, true);
+        }
+      };
+    });
+    const preset = [5, 9, 15, 25].includes(w) && w === h;
+    const chip = (label, active, pick) => ({ label, on: active, bg: active ? '#2b3a55' : 'transparent', fg: active ? '#ffffff' : '#a9b4c6', pick });
+    const sizes = [5, 9, 15, 25].map((k) => chip(k + '×' + k, k === w && k === h, () => this.start_(k, k)));
+    sizes.push(chip(preset ? 'Eigene' : w + '×' + h, !preset, () => this.setState({ panel: true, pw: w, ph: h })));
+    const knob = (key, label, value) => ({
+      label, value,
+      angle: -135 + (value - 3) / 47 * 270,
+      down: (e) => {
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        this.turning = { key, cx, cy, last: Math.atan2(e.clientY - cy, e.clientX - cx), raw: this.state[key] };
+        if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+      },
+      move: (e) => {
+        const t = this.turning;
+        if (!t || t.key !== key) return;
+        const a = Math.atan2(e.clientY - t.cy, e.clientX - t.cx);
+        let d = (a - t.last) * 180 / Math.PI;
+        if (d > 180) d -= 360;
+        if (d < -180) d += 360;
+        t.last = a;
+        t.raw = this.clamp(t.raw + d / 270 * 47);
+        this.setState({ [key]: Math.round(t.raw) });
+      },
+      up: () => { this.turning = null; },
+      keys: (e) => {
+        const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        this.setState({ [key]: this.clamp(this.state[key] + step) });
+      },
+      less: () => this.setState({ [key]: this.clamp(this.state[key] - 1) }),
+      more: () => this.setState({ [key]: this.clamp(this.state[key] + 1) }),
+      lessLabel: label + ' verringern',
+      moreLabel: label + ' erhöhen'
+    });
+    return {
+      cells,
+      sizes,
+      moves,
+      columns: 'repeat(' + w + ', ' + cell + 'px)',
+      panel,
+      knobs: [knob('pw', 'Breite', pw), knob('ph', 'Höhe', ph)],
+      create: () => this.start_(pw, ph),
+      close: () => this.setState({ panel: false }),
+      rowSize: cell + 'px',
+      view: this.view,
+      holding,
+      lockBg: holding ? '#8a6010' : 'transparent',
+      lockText: holding ? 'Jetzt Felder antippen' : 'Fixieren: halten',
+      holdStart: (e) => { e.preventDefault(); this.hold(true); },
+      holdEnd: () => this.hold(false),
+      noMenu: (e) => e.preventDefault(),
+      zoomIn: () => this.zoom(cell * 1.3),
+      zoomOut: () => this.zoom(cell / 1.3),
+      touchStart: (e) => {
+        const t = this.boardTouches(e);
+        if (t.length === 2) {
+          this.downs = {};
+          this.pinch = { d: this.distance(t), cell };
+        }
+      },
+      touchMove: (e) => {
+        const t = this.boardTouches(e);
+        if (this.pinch && t.length === 2) this.zoom(this.pinch.cell * this.distance(t) / this.pinch.d);
+      },
+      touchEnd: (e) => { if (this.boardTouches(e).length < 2) this.pinch = null; },
+      status: solved ? 'Gelöst!' : 'Verbunden: ' + Object.keys(on).length + ' von ' + w * h,
+      statusColor: solved ? '#38d6c4' : '#a9b4c6',
+      fresh: () => this.setState(this.make(w, h, seed + 101)),
+      solve: () => this.setState({ masks: this.state.sol.slice(), locked: {} })
+    };
+  }
+}
+</script>
+</body>
+</html>
