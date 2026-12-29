@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -53,7 +54,7 @@ class BedienungTest {
         // Jeder Test beginnt mit einem frischen 5×5-Feld, egal was gespeichert war.
         regel.runOnUiThread {
             modell.modus(false)
-            if (modell.rundum) modell.rundumWechseln()
+            modell.rundumSetzen(false)
             modell.neu(5, 5)
         }
         warten(5)
@@ -131,7 +132,7 @@ class BedienungTest {
         warteSekunden(100)
         vorne(true)
 
-        regel.onNodeWithText("Eigene").performClick()
+        menue()
         regel.waitForIdle()
         warteSekunden(100)
         regel.onNodeWithText("Abbrechen").performClick()
@@ -169,14 +170,21 @@ class BedienungTest {
 
     @Test
     fun loesungZeigenOhneGewinnanzeige() {
+        menue()
         regel.onNodeWithText("Lösung zeigen").performClick()
         regel.waitForIdle()
         assertTrue(spiel.geloest)
         regel.onNodeWithTag("gewinn").assertDoesNotExist()
     }
 
+    private fun menue() = regel.onNodeWithTag("neues-spiel").performClick()
+
+    private fun klick(text: String) = regel.onNodeWithText(text).performClick()
+
     private fun zweiFarben() {
-        regel.onNodeWithText("Zwei Farben").performClick()
+        menue()
+        klick("Zwei Farben")
+        klick("Starten")
         bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
         regel.runOnUiThread { modell.neu(7, 7) }
         warten(7)
@@ -191,7 +199,9 @@ class BedienungTest {
 
         zweiFarben()
         warteSekunden(50)
-        regel.onNodeWithText("Klassisch").performClick()
+        menue()
+        klick("Klassisch")
+        klick("Weiterspielen")
         regel.waitForIdle()
         // Die Zeit im anderen Modus zählt nicht für das klassische Rätsel.
         assertFalse(spiel.zweiFarben)
@@ -199,7 +209,9 @@ class BedienungTest {
         assertEquals(klassisch.split(";").take(6), spiel.speichern().split(";").take(6))
         assertTrue(spiel.zeit < 5_000)
 
-        regel.onNodeWithText("Zwei Farben").performClick()
+        menue()
+        klick("Zwei Farben")
+        klick("Weiterspielen")
         regel.waitForIdle()
         assertEquals(7, spiel.breite)
         assertEquals(50_000.0, spiel.zeit.toDouble(), 1_000.0)
@@ -217,12 +229,17 @@ class BedienungTest {
     @Test
     fun rundumGiltErstFuersNaechsteRaetsel() {
         val vorher = spiel.speichern().split(";").take(6)
-        regel.onNodeWithText("Rundum").performClick()
+        menue()
+        klick("Rundum")
+        klick("Abbrechen")
         regel.waitForIdle()
         assertFalse(spiel.rundum)
+        assertFalse(modell.rundum)
         assertEquals(vorher, spiel.speichern().split(";").take(6))
 
-        regel.onNodeWithText("Neues Rätsel").performClick()
+        menue()
+        klick("Rundum")
+        klick("Starten")
         bisFertig { !modell.erzeugtGerade && spiel.rundum }
         regel.waitForIdle()
 
@@ -303,7 +320,7 @@ class BedienungTest {
     @Test
     fun tippEntfaelltBeimGeloestenRaetsel() {
         selbstLoesen()
-        regel.onNodeWithContentDescription("Tipp geben").assertDoesNotExist()
+        regel.onNodeWithContentDescription("Tipp geben").assertIsNotEnabled()
     }
 
     @Test
@@ -480,7 +497,8 @@ class BedienungTest {
     fun neuesRaetselSchaltetFixierenAus() {
         tippeKnopf()
         assertTrue(modell.fixierenAn)
-        regel.onNodeWithText("Neues Rätsel").performClick()
+        menue()
+        klick("Starten")
         regel.onNodeWithText("Verwerfen").assertDoesNotExist()
         bisFertig { !modell.erzeugtGerade && !modell.fixierenAn }
     }
@@ -489,21 +507,25 @@ class BedienungTest {
     fun verwerfenFragtNach() {
         val punkt = ort(7)
         regel.onRoot().performTouchInput { down(punkt); up() }
-        regel.onNodeWithText("9×9").performClick()
-        regel.onNodeWithText("Weiterspielen").performClick()
+        menue()
+        klick("9×9")
+        klick("Starten")
+        klick("Weiterspielen")
         regel.waitForIdle()
         assertEquals(5, spiel.breite)
-        regel.onNodeWithText("9×9").performClick()
-        regel.onNodeWithText("Verwerfen").performClick()
+        klick("Starten")
+        klick("Verwerfen")
         warten(9)
     }
 
     @Test
     fun eigeneGroesseErstellen() {
-        regel.onNodeWithText("Eigene").performClick()
+        menue()
+        klick("Eigene")
         regel.onNodeWithContentDescription("Breite erhöhen").performClick()
         regel.onNodeWithContentDescription("Höhe verringern").performClick()
-        regel.onNodeWithText("Rätsel erstellen").performClick()
+        klick("Übernehmen")
+        klick("Starten")
         bisFertig { spiel.breite == 6 && spiel.hoehe == 4 }
     }
 }

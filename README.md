@@ -14,6 +14,9 @@ drehen, bis alle mit der Quelle in der Mitte verbunden sind. Keine offenen Ansch
 | Zoomen | mit zwei Fingern |
 | Tipp | springt zu versorgten, aber falsch gedrehten Feldern (rot, die Gewinnanzeige zählt mit), sonst zu offenen Stellen (weiß) |
 
+Oben rechts öffnet „Neues Spiel“ die Auswahl: Modus, „Rundum“, Größe, „Starten“; dort stehen auch
+„Lösung zeigen“ und, falls im anderen Modus noch ein Rätsel läuft, „Weiterspielen“.
+
 Größen: 5×5, 9×9, 15×15, 25×25 oder „Eigene“ (3 bis 50 je Richtung). Jedes Rätsel hat genau eine Lösung
 und ist ohne Raten lösbar. Der Spielstand bleibt beim Drehen des Geräts und beim Schließen erhalten.
 Bevor ein begonnenes Rätsel verworfen wird, fragt die App nach.
@@ -23,7 +26,7 @@ auf „Gelöst!“ sie zurück). Die Uhr läuft nur, solange die App im Vordergr
 
 ## Modus „Zwei Farben“
 
-Umgeschaltet wird über der Größenwahl; jeder Modus behält sein eigenes Rätsel samt Zeit. Es gibt zwei
+Gewählt wird der Modus unter „Neues Spiel“; jeder Modus behält sein eigenes Rätsel samt Zeit. Es gibt zwei
 Quellen, Türkis und Violett, die bei jedem neuen Rätsel an anderen Stellen sitzen. Jede Leitung gehört zu genau einer, beide dürfen sich nicht berühren (sonst
 wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 
@@ -70,7 +73,6 @@ Debug-APK gebaut (mit Warnung) und kein Release angelegt.
 - `ui/`: Jetpack Compose, das Spielfeld auf einer `Canvas` mit eigener Gestenbehandlung.
 - Tests: Logik mit JUnit (Eindeutigkeit zusätzlich durch Ausprobieren geprüft), Gesten mit Robolectric.
 
-**Noch nicht am Gerät getestet:** S-Pen-Taste (Samsung-Verhalten), Gefühl von Halten und Tippen, Zoom und
-Drehknöpfen, Flüssigkeit bei sehr großen Feldern.
+**Noch nicht am Gerät getestet:** Flüssigkeit bei sehr großen Feldern.
 
 [`UEBERGABE.md`](UEBERGABE.md) und [`mockup/`](mockup/) sind die ursprüngliche Vorgabe.

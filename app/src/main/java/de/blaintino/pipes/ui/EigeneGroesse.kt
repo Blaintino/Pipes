@@ -97,7 +97,7 @@ fun EigeneGroesse(
                 onClick = { erstellen(breite, hoehe) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
-                Text("Rätsel erstellen", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Übernehmen", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = schliessen, modifier = Modifier.fillMaxWidth()) {
                 Text("Abbrechen", color = Farben.schriftLeise, fontSize = 15.sp)
