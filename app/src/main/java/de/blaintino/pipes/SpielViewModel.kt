@@ -84,6 +84,16 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         neu(seite, seite)
     }
 
+    /** Das laufende Rätsel des Modus, auch wenn gerade der andere gespielt wird. */
+    fun stand(zwei: Boolean): Spiel? = if (zwei == zweiFarben) spiel else gespeichert(zwei)
+
+    /** Beginnt ein neues Rätsel mit der Auswahl aus "Neues Spiel". */
+    fun starten(zwei: Boolean, rund: Boolean, breite: Int, hoehe: Int) {
+        rundumSetzen(rund)
+        modus(zwei)
+        neu(breite, hoehe)
+    }
+
     fun modus(zwei: Boolean) {
         if (zwei == zweiFarben) return
         auftrag?.cancel()
@@ -100,8 +110,8 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         if (spiel == null) neuImModus() else uhrStellen()
     }
 
-    fun rundumWechseln() {
-        rundum = !rundum
+    fun rundumSetzen(an: Boolean) {
+        rundum = an
         speicher.edit { putBoolean(RUNDUM, rundum) }
     }
 

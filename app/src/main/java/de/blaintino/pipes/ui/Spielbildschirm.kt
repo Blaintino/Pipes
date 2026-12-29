@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -57,24 +57,30 @@ import androidx.compose.ui.unit.sp
 import de.blaintino.pipes.SpielViewModel
 import de.blaintino.pipes.logik.Spiel
 
-private val SCHNELLWAHL = listOf(5, 9, 15, 25)
-
 @Composable
 fun Spielbildschirm(modell: SpielViewModel) {
     val spiel = modell.spiel
+    var menueOffen by rememberSaveable { mutableStateOf(false) }
     var eigeneOffen by rememberSaveable { mutableStateOf(false) }
+    var wahl by remember { mutableStateOf(Wahl(false, false, 15, 15)) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var gehalten by remember { mutableStateOf(false) }
     // Wurde während des Haltens ein Feld angetippt, war der Druck kein Umschalten.
     var beimHaltenBenutzt by remember { mutableStateOf(false) }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
-    val verdeckt = eigeneOffen || nachfrage != null
+    val verdeckt = menueOffen || eigeneOffen || nachfrage != null
     LaunchedEffect(verdeckt) { modell.spielfeldVerdeckt(verdeckt) }
 
     // Vor dem Verwerfen eines begonnenen Rätsels nachfragen.
-    fun verwerfen(aktion: () -> Unit) {
-        if (spiel?.angefangen == true) nachfrage = aktion else aktion()
+    fun verwerfen(stand: Spiel?, aktion: () -> Unit) {
+        if (stand?.angefangen == true) nachfrage = aktion else aktion()
+    }
+
+    fun menueOeffnen() {
+        // Vorausgewählt ist, was gerade gespielt wird.
+        wahl = Wahl(modell.zweiFarben, modell.rundum, spiel?.breite ?: 15, spiel?.hoehe ?: 15)
+        menueOffen = true
     }
 
     val brett: @Composable (Modifier) -> Unit = { modifier ->
@@ -121,82 +127,45 @@ fun Spielbildschirm(modell: SpielViewModel) {
     }
 
     val kopf: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                "Pipes",
-                Modifier.alignByBaseline(),
-                color = Farben.schrift,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "Züge: ${spiel?.zuege ?: 0}",
-                Modifier.alignByBaseline(),
-                color = Farben.schriftLeise,
-                fontSize = 15.sp,
-            )
-        }
-    }
-
-    val groessen: @Composable () -> Unit = {
-        // Jeder Modus behält sein Rätsel, Umschalten verwirft nichts.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip("Klassisch", !modell.zweiFarben, Modifier.weight(1f)) { modell.modus(false) }
-            Chip("Zwei Farben", modell.zweiFarben, Modifier.weight(1f)) { modell.modus(true) }
-            // Gilt für neue Rätsel in beiden Modi; das laufende bleibt, wie es ist.
-            Chip("Rundum", modell.rundum, Modifier.weight(0.8f)) { modell.rundumWechseln() }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val schnell = spiel != null && spiel.breite == spiel.hoehe && spiel.breite in SCHNELLWAHL
-            for (k in SCHNELLWAHL) {
-                Chip("$k×$k", spiel?.breite == k && spiel.hoehe == k, Modifier.weight(1f)) {
-                    verwerfen { modell.neu(k, k) }
-                }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Züge: ${spiel?.zuege ?: 0}", color = Farben.schriftLeise, fontSize = 15.sp)
+            OutlinedButton(
+                onClick = ::menueOeffnen,
+                modifier = Modifier.height(40.dp).testTag("neues-spiel"),
+                border = BorderStroke(1.dp, Farben.rand),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                Text("Neues Spiel", color = Farben.schrift, fontSize = 14.sp)
             }
-            val name = if (spiel == null || schnell) "Eigene" else "${spiel.breite}×${spiel.hoehe}"
-            Chip(name, spiel != null && !schnell, Modifier.weight(1f)) { eigeneOffen = true }
         }
     }
 
     val bedienung: @Composable () -> Unit = {
         // Nach "Ansehen" holt ein Tipp auf "Gelöst!" die Anzeige zurück.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Status(spiel, Modifier.weight(1f)) { modell.gewinnAusgeblendet = false }
-            if (spiel != null && !spiel.geloest) {
-                OutlinedButton(
-                    onClick = modell::tipp,
-                    modifier = Modifier.height(36.dp).semantics { contentDescription = "Tipp geben" },
-                    border = BorderStroke(1.dp, Farben.rand),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                ) {
-                    Text("Tipp", color = Farben.schrift, fontSize = 14.sp)
-                }
-            }
-        }
-        FixierKnopf(
-            an = modell.fixierenAn,
-            gehalten = gehalten,
-            setzen = {
-                if (it) beimHaltenBenutzt = false
-                gehalten = it
-            },
-            kurzGetippt = { if (!beimHaltenBenutzt) modell.fixierenAn = !modell.fixierenAn },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Status(spiel, Modifier.fillMaxWidth()) { modell.gewinnAusgeblendet = false }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { spiel?.let { verwerfen { modell.neu(it.breite, it.hoehe) } } },
-                modifier = Modifier.weight(1f).height(48.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-                Text("Neues Rätsel", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
+            FixierKnopf(
+                an = modell.fixierenAn,
+                gehalten = gehalten,
+                setzen = {
+                    if (it) beimHaltenBenutzt = false
+                    gehalten = it
+                },
+                kurzGetippt = { if (!beimHaltenBenutzt) modell.fixierenAn = !modell.fixierenAn },
+                modifier = Modifier.weight(1f),
+            )
             OutlinedButton(
-                onClick = { verwerfen(modell::loesungZeigen) },
-                modifier = Modifier.weight(1f).height(48.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp),
+                onClick = modell::tipp,
+                enabled = spiel?.geloest == false,
+                modifier = Modifier.height(56.dp).semantics { contentDescription = "Tipp geben" },
+                border = BorderStroke(1.dp, Farben.rand),
+                contentPadding = PaddingValues(horizontal = 24.dp),
             ) {
-                Text("Lösung zeigen", color = Farben.schrift, fontSize = 15.sp)
+                Text("Tipp", color = if (spiel?.geloest == false) Farben.schrift else Farben.rand, fontSize = 16.sp)
             }
         }
     }
@@ -208,14 +177,12 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     brett(Modifier.weight(1f).fillMaxHeight())
                     Seitenspalte {
                         kopf()
-                        groessen()
                         bedienung()
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     kopf()
-                    groessen()
                     brett(Modifier.weight(1f).fillMaxWidth())
                     bedienung()
                 }
@@ -225,13 +192,47 @@ fun Spielbildschirm(modell: SpielViewModel) {
         if (eigeneOffen) {
             BackHandler { eigeneOffen = false }
             EigeneGroesse(
-                startBreite = spiel?.breite ?: 15,
-                startHoehe = spiel?.hoehe ?: 15,
+                startBreite = wahl.breite,
+                startHoehe = wahl.hoehe,
                 erstellen = { b, h ->
+                    wahl = wahl.copy(breite = b, hoehe = h)
                     eigeneOffen = false
-                    verwerfen { modell.neu(b, h) }
                 },
                 schliessen = { eigeneOffen = false },
+            )
+        } else if (menueOffen) {
+            BackHandler { menueOffen = false }
+            val laufend = if (wahl.zweiFarben != modell.zweiFarben) modell.stand(wahl.zweiFarben) else null
+            NeuesSpiel(
+                wahl = wahl,
+                waehlen = { wahl = it },
+                eigeneGroesse = { eigeneOffen = true },
+                starten = {
+                    val w = wahl
+                    verwerfen(modell.stand(w.zweiFarben)) {
+                        menueOffen = false
+                        modell.starten(w.zweiFarben, w.rundum, w.breite, w.hoehe)
+                    }
+                },
+                weiterspielen = if (laufend != null && !laufend.geloest) {
+                    {
+                        menueOffen = false
+                        modell.modus(wahl.zweiFarben)
+                    }
+                } else {
+                    null
+                },
+                loesungZeigen = if (spiel != null && !spiel.geloest) {
+                    {
+                        verwerfen(spiel) {
+                            menueOffen = false
+                            modell.loesungZeigen()
+                        }
+                    }
+                } else {
+                    null
+                },
+                schliessen = { menueOffen = false },
             )
         }
     }
@@ -288,7 +289,7 @@ private fun Status(spiel: Spiel?, modifier: Modifier, antippen: () -> Unit) {
 }
 
 @Composable
-private fun Chip(name: String, gewaehlt: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun Chip(name: String, gewaehlt: Boolean, modifier: Modifier, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.height(44.dp).semantics { selected = gewaehlt },
