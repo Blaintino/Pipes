@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -209,7 +211,7 @@ private fun DrawScope.zeichneKachel(spiel: Spiel, i: Int, mitte: Offset, seite: 
     val halb = seite / 2
     val dicke = seite * 0.18f
     if (istBruecke(zustand)) {
-        zeichneBruecke(spiel, i, zustand, mitte, halb, dicke, grund)
+        zeichneBruecke(spiel, i, zustand, mitte, halb, dicke)
         return
     }
     val farbe = rohrfarbe(spiel.farbe(i, 0))
@@ -233,8 +235,8 @@ private fun DrawScope.zeichneKachel(spiel: Spiel, i: Int, mitte: Offset, seite: 
         // Farbtank: Ring in der Sollfarbe, gefüllt erst, wenn die richtige Farbe ankommt.
         tank != 0 -> {
             val soll = rohrfarbe(tank)
-            drawCircle(grund, seite * 0.27f, mitte)
-            drawCircle(soll, seite * 0.27f, mitte, style = Stroke(seite * 0.07f))
+            drawCircle(grund, seite * 0.28f, mitte)
+            drawCircle(soll, seite * 0.28f, mitte, style = Stroke(seite * 0.11f))
             if (spiel.farbe(i, 0) == tank) drawCircle(soll, seite * 0.15f, mitte)
         }
         Integer.bitCount(zustand) == 1 -> drawCircle(farbe, seite * 0.21f, mitte)
@@ -255,13 +257,9 @@ private fun DrawScope.zeichneBruecke(
     mitte: Offset,
     halb: Float,
     dicke: Float,
-    grund: Color,
 ) {
     if (zustand == BRUECKE_GERADE) {
-        // West–Ost läuft unten durch, Nord–Süd mit dunklem Saum darüber hinweg.
-        arme(mitte, kanalArme(zustand, 1), halb, rohrfarbe(spiel.farbe(i, 1)), dicke)
-        drawLine(grund, mitte + Offset(0f, -halb * 0.6f), mitte + Offset(0f, halb * 0.6f), dicke * 2.2f)
-        arme(mitte, kanalArme(zustand, 0), halb, rohrfarbe(spiel.farbe(i, 0)), dicke)
+        zeichneKreuzung(spiel, i, mitte, halb, dicke)
         return
     }
     // Doppelbogen: je ein Viertelkreis um eine Kachelecke.
@@ -287,4 +285,27 @@ private fun DrawScope.zeichneBruecke(
             style = Stroke(dicke),
         )
     }
+}
+
+/**
+ * Die gerade Brücke: Nord–Süd springt in einem Bogen über West–Ost, damit sie auch herausgezoomt
+ * nicht wie ein Kreuz aussieht. Die untere Leitung ist rund um den Bogen unterbrochen.
+ */
+private fun DrawScope.zeichneKreuzung(spiel: Spiel, i: Int, mitte: Offset, halb: Float, dicke: Float) {
+    val seite = halb * 2
+    // Angaben in Hundertsteln der Kachelbreite, vom Mittelpunkt aus.
+    fun x(wert: Float) = mitte.x + seite * wert / 100
+    fun y(wert: Float) = mitte.y + seite * wert / 100
+
+    val unten = rohrfarbe(spiel.farbe(i, 1))
+    drawLine(unten, Offset(x(-50f), mitte.y), Offset(x(7f), mitte.y), dicke)
+    drawLine(unten, Offset(x(39f), mitte.y), Offset(x(50f), mitte.y), dicke)
+
+    val oben = Path().apply {
+        moveTo(mitte.x, y(-50f))
+        lineTo(mitte.x, y(-23f))
+        cubicTo(x(30.7f), y(-23f), x(30.7f), y(23f), mitte.x, y(23f))
+        lineTo(mitte.x, y(50f))
+    }
+    drawPath(oben, rohrfarbe(spiel.farbe(i, 0)), style = Stroke(dicke, join = StrokeJoin.Round))
 }
