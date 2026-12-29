@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,7 +57,7 @@ import kotlin.math.roundToInt
 
 /**
  * Das Spielfeld auf einer Canvas. Antippen meldet [antippen], Ziehen verschiebt, zwei Finger zoomen.
- * Fixiert wird, wenn [wirdGehalten] zutrifft (Fixieren-Knopf) oder die Stifttaste gedrückt ist.
+ * Fixiert wird, wenn [wirdGehalten] zutrifft (Fixieren-Knopf) oder mit der rechten Maustaste.
  */
 @Composable
 fun Spielfeld(
@@ -112,7 +111,7 @@ fun Spielfeld(
                 val toleranz = 10.dp.toPx()
                 awaitEachGesture {
                     val erster = awaitFirstDown(requireUnconsumed = false)
-                    var stifttaste = currentEvent.mitStifttaste()
+                    var rechteTaste = currentEvent.mitRechterMaustaste()
                     val gehaltenBeimAufsetzen = aktGehalten()
                     var gezogen = false
                     var mehrereFinger = false
@@ -121,7 +120,7 @@ fun Spielfeld(
                     var lokal = aktSicht
                     while (true) {
                         val ereignis = awaitPointerEvent()
-                        stifttaste = stifttaste || ereignis.mitStifttaste()
+                        rechteTaste = rechteTaste || ereignis.mitRechterMaustaste()
                         // Schon verbraucht heißt: Das System hat die Geste abgebrochen.
                         abgebrochen = abgebrochen || ereignis.changes.any { it.isConsumed }
                         val unten = ereignis.changes.filter { it.pressed }
@@ -161,7 +160,7 @@ fun Spielfeld(
                         if (r != null && s != null) {
                             val feld = r.feld(s, erster.position.x, erster.position.y)
                             if (feld >= 0) {
-                                aktAntippen(feld, stifttaste || gehaltenBeimAufsetzen || aktGehalten())
+                                aktAntippen(feld, rechteTaste || gehaltenBeimAufsetzen || aktGehalten())
                             }
                         }
                     }
@@ -172,15 +171,9 @@ fun Spielfeld(
     }
 }
 
-/**
- * Stifttaste gedrückt (oder rechte Maustaste, etwa an DeX). Beim Stift führt Compose die erste
- * Taste als "primär" und die zweite als "sekundär"; die Spitze allein setzt keine von beiden.
- */
-private fun PointerEvent.mitStifttaste(): Boolean = when (changes.firstOrNull()?.type) {
-    PointerType.Stylus, PointerType.Eraser -> buttons.isPrimaryPressed || buttons.isSecondaryPressed
-    PointerType.Mouse -> buttons.isSecondaryPressed
-    else -> false
-}
+/** Rechte Maustaste, etwa an DeX. Der Stift verhält sich wie ein Finger, seine Taste zählt nicht. */
+private fun PointerEvent.mitRechterMaustaste(): Boolean =
+    changes.firstOrNull()?.type == PointerType.Mouse && buttons.isSecondaryPressed
 
 private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht, markiert: Sprung?, staerke: Float) {
     val zelle = sicht.zelle

@@ -417,22 +417,72 @@ class BedienungTest {
     }
 
     @Test
-    fun stiftMitTasteFixiert() {
-        stiftTippen(ort(3), MotionEvent.BUTTON_STYLUS_PRIMARY)
-        assertTrue(spiel.istFest(3))
+    fun stifttasteBewirktNichtsMehr() {
+        for (taste in listOf(
+            MotionEvent.BUTTON_STYLUS_PRIMARY,
+            MotionEvent.BUTTON_STYLUS_SECONDARY,
+            MotionEvent.BUTTON_SECONDARY,
+        )) {
+            stiftTippen(ort(3), taste)
+        }
+        assertFalse(spiel.istFest(3))
+        assertEquals(3, spiel.zuege)
+    }
+
+    private fun tippeFeld(feld: Int) {
+        val punkt = ort(feld)
+        regel.onRoot().performTouchInput { down(punkt); up() }
+        regel.waitForIdle()
+    }
+
+    private fun tippeKnopf() {
+        val knopf = fixierKnopf()
+        regel.onRoot().performTouchInput { down(knopf); advanceEventTime(100); up() }
+        regel.waitForIdle()
+    }
+
+    @Test
+    fun knopfKurzAntippenSchaltetUm() {
+        tippeKnopf()
+        regel.onNodeWithText("Fixieren: an").assertIsDisplayed()
+        tippeFeld(3)
+        tippeFeld(4)
+        assertTrue(spiel.istFest(3) && spiel.istFest(4))
         assertEquals(0, spiel.zuege)
+
+        tippeKnopf()
+        regel.onNodeWithText("Fixieren: aus").assertIsDisplayed()
+        tippeFeld(7)
+        assertFalse(spiel.istFest(7))
+        assertEquals(1, spiel.zuege)
     }
 
     @Test
-    fun stiftMitZweiterTasteFixiert() {
-        stiftTippen(ort(3), MotionEvent.BUTTON_STYLUS_SECONDARY)
+    fun langHaltenOderBenutztesHaltenSchaltetNicht() {
+        val knopf = fixierKnopf()
+        regel.onRoot().performTouchInput { down(knopf); advanceEventTime(900); up() }
+        regel.waitForIdle()
+        assertFalse(modell.fixierenAn)
+
+        // Schnell, aber mit einem Feld dazwischen: das war Halten.
+        val punkt = ort(3)
+        regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
+        regel.waitForIdle()
         assertTrue(spiel.istFest(3))
+        assertFalse(modell.fixierenAn)
+
+        regel.onRoot().performTouchInput { down(knopf); cancel() }
+        regel.waitForIdle()
+        assertFalse(modell.fixierenAn)
     }
 
     @Test
-    fun stiftMitSekundaertasteFixiert() {
-        stiftTippen(ort(3), MotionEvent.BUTTON_SECONDARY)
-        assertTrue(spiel.istFest(3))
+    fun neuesRaetselSchaltetFixierenAus() {
+        tippeKnopf()
+        assertTrue(modell.fixierenAn)
+        regel.onNodeWithText("Neues Rätsel").performClick()
+        regel.onNodeWithText("Verwerfen").assertDoesNotExist()
+        bisFertig { !modell.erzeugtGerade && !modell.fixierenAn }
     }
 
     @Test
