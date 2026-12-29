@@ -52,6 +52,9 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     /** Die Gewinnanzeige wurde mit "Ansehen" weggeklickt. */
     var gewinnAusgeblendet by mutableStateOf(false)
 
+    /** Der Fixieren-Knopf ist eingeschaltet: Antippen fixiert, statt zu drehen. */
+    var fixierenAn by mutableStateOf(false)
+
     /** Wohin das Spielfeld gerade springen und was es hervorheben soll. */
     var sprung by mutableStateOf<Sprung?>(null)
         private set
@@ -90,6 +93,7 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         speicher.edit { putBoolean(MODUS, zwei) }
         spiel = gespeichert(zwei)
         ansicht = null
+        fixierenAn = false
         sucheZuruecksetzen()
         gewinnAusgeblendet = false
         erzeugtGerade = false
@@ -117,6 +121,7 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
             }
             ansicht = null
             gewinnAusgeblendet = false
+            fixierenAn = false
             sucheZuruecksetzen()
             uebernehmen(neues)
             erzeugtGerade = false

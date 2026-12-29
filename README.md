@@ -8,8 +8,8 @@ drehen, bis alle mit der Quelle in der Mitte verbunden sind. Keine offenen Ansch
 | Aktion | So geht's |
 |---|---|
 | Drehen (90° im Uhrzeigersinn) | Kachel antippen |
-| Fixieren / lösen mit dem Finger | „Fixieren: halten“ gedrückt halten, mit dem zweiten Finger antippen |
-| Fixieren / lösen mit dem Stift | Stifttaste drücken und antippen |
+| Fixieren / lösen, dauerhaft | „Fixieren“ kurz antippen (an), Kacheln antippen, wieder antippen (aus) |
+| Fixieren / lösen, nur kurz | „Fixieren“ gedrückt halten und dabei Kacheln antippen |
 | Verschieben | ziehen |
 | Zoomen | mit zwei Fingern |
 | Tipp | springt zu versorgten, aber falsch gedrehten Feldern (rot, die Gewinnanzeige zählt mit), sonst zu offenen Stellen (weiß) |
