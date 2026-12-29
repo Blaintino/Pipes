@@ -43,6 +43,7 @@ fun Gewinnanzeige(spiel: Spiel, neu: () -> Unit, ansehen: () -> Unit) {
         Text("Gelöst!", color = Farben.rohrVerbunden, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("Zeit: ${zeitText(spiel.zeit)}", color = Farben.schrift, fontSize = 20.sp)
         Text("Züge: ${spiel.zuege}", color = Farben.schriftLeise, fontSize = 16.sp)
+        if (spiel.tipps > 0) Text("Tipps: ${spiel.tipps}", color = Farben.schriftLeise, fontSize = 16.sp)
         Button(onClick = neu, modifier = Modifier.fillMaxWidth().height(48.dp)) {
             Text("Neues Rätsel", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }

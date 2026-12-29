@@ -238,8 +238,8 @@ class BedienungTest {
         assertTrue(spiel.geloest)
     }
 
-    private fun finden() {
-        regel.onNodeWithContentDescription("Nächste offene Stelle").performClick()
+    private fun tippen() {
+        regel.onNodeWithContentDescription("Tipp geben").performClick()
         regel.waitForIdle()
     }
 
@@ -247,28 +247,63 @@ class BedienungTest {
     private fun sichtbar(feld: Int) =
         regel.onNodeWithTag("spielfeld").fetchSemanticsNode().boundsInRoot.contains(ort(feld))
 
-    @Test
-    fun findenSpringtReihumZuOffenenStellen() {
-        regel.runOnUiThread { modell.neu(25, 25) }
-        warten(25)
-        val stellen = spiel.offeneStellen()
-        for (feld in stellen.take(3)) {
-            finden()
-            assertTrue("Feld $feld", sichtbar(feld))
+    /** Stellt alle versorgten Felder richtig, bis kein Versorgtes mehr falsch steht. */
+    private fun falscheRichtigDrehen() {
+        regel.runOnUiThread {
+            val ziel = spiel.aufgeloest()
+            while (spiel.falscheStellen().isNotEmpty()) {
+                val feld = spiel.falscheStellen().first()
+                while (spiel.zustand(feld) != ziel.zustand(feld)) modell.antippen(feld, false)
+            }
         }
-        // Die letzte offene Stelle liegt weit weg vom Anfang.
-        regel.runOnUiThread { repeat(stellen.size - 4) { modell.offeneStelleFinden() } }
-        finden()
-        assertTrue(sichtbar(stellen.last()))
-        finden()
-        assertTrue(sichtbar(stellen.first()))
-        assertEquals(0, spiel.zuege)
+        regel.waitForIdle()
     }
 
     @Test
-    fun findenEntfaelltBeimGeloestenRaetsel() {
+    fun tippZeigtFalschVersorgtesUndZaehltEsEinmal() {
+        // Die Quelle so drehen, dass etwas Versorgtes falsch steht.
+        val ziel = spiel.aufgeloest()
+        regel.runOnUiThread {
+            var versuche = 0
+            while (spiel.falscheStellen().isEmpty() && versuche++ < 100) modell.antippen(versuche % 25, false)
+        }
+        val falsch = spiel.falscheStellen()
+        assertTrue(falsch.isNotEmpty())
+        val zuege = spiel.zuege
+        repeat(falsch.size + 1) { tippen() }
+        assertEquals(falsch.size, spiel.tipps)
+        assertEquals(zuege, spiel.zuege)
+        assertTrue(falsch.all { spiel.zustand(it) != ziel.zustand(it) })
+
         selbstLoesen()
-        regel.onNodeWithContentDescription("Nächste offene Stelle").assertDoesNotExist()
+        regel.onNodeWithText("Tipps: ${falsch.size}").assertIsDisplayed()
+    }
+
+    @Test
+    fun tippSpringtReihumZuOffenenStellen() {
+        regel.runOnUiThread { modell.neu(25, 25) }
+        warten(25)
+        falscheRichtigDrehen()
+        val stellen = spiel.offeneStellen()
+        val zuege = spiel.zuege
+        for (feld in stellen.take(3)) {
+            tippen()
+            assertTrue("Feld $feld", sichtbar(feld))
+        }
+        // Die letzte offene Stelle liegt weit weg vom Anfang.
+        regel.runOnUiThread { repeat(stellen.size - 4) { modell.tipp() } }
+        tippen()
+        assertTrue(sichtbar(stellen.last()))
+        tippen()
+        assertTrue(sichtbar(stellen.first()))
+        assertEquals(zuege, spiel.zuege)
+        assertEquals(0, spiel.tipps)
+    }
+
+    @Test
+    fun tippEntfaelltBeimGeloestenRaetsel() {
+        selbstLoesen()
+        regel.onNodeWithContentDescription("Tipp geben").assertDoesNotExist()
     }
 
     @Test
