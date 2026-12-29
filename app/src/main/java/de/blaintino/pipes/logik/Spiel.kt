@@ -17,11 +17,11 @@ class Spiel(
     private val tanks: IntArray = IntArray(breite * hoehe),
     /** Ohne Rand: links schließt an rechts an und oben an unten. */
     val rundum: Boolean = false,
+    /** Die Felder der Quellen: türkis, dann violett. */
+    private val startfelder: IntArray = quellen(breite, hoehe, zweiFarben),
 ) {
     val anzahl: Int get() = breite * hoehe
-    private val quellen = quellen(breite, hoehe, zweiFarben)
-
-    private val farben = netz(zustaende, breite, hoehe, quellen, rundum)
+    private val farben = netz(zustaende, breite, hoehe, startfelder, rundum)
 
     /** Felder, deren Leitungen alle an genau einer Quelle hängen. */
     val anzahlVerbunden: Int = (0 until breite * hoehe).count { i ->
@@ -30,7 +30,7 @@ class Spiel(
 
     /** Die beiden Farben sind miteinander verbunden. */
     val farbkontakt: Boolean = farben.any { it == (TUERKIS or VIOLETT) }
-    val geloest: Boolean = istGeloest(zustaende, breite, hoehe, quellen, tanks, rundum)
+    val geloest: Boolean = istGeloest(zustaende, breite, hoehe, startfelder, tanks, rundum)
 
     /** Hat der Spieler schon etwas getan, das verloren gehen könnte? */
     val angefangen: Boolean get() = !geloest && (zuege > 0 || fest.any { it })
@@ -44,7 +44,9 @@ class Spiel(
     fun tank(i: Int): Int = tanks[i]
 
     /** Die Farbe der Quelle auf diesem Feld oder 0. */
-    fun quellfarbe(i: Int): Int = quellen.indexOf(i).let { if (it < 0) 0 else 1 shl it }
+    fun quellfarbe(i: Int): Int = startfelder.indexOf(i).let { if (it < 0) 0 else 1 shl it }
+
+    fun quellfelder(): IntArray = startfelder.copyOf()
 
     /**
      * Felder, an denen noch etwas fehlt, in Lesereihenfolge: ohne Wasser, mit offenem Rohrende
@@ -89,7 +91,7 @@ class Spiel(
         zuege: Int = this.zuege,
         zeit: Long = this.zeit,
         aufgedeckt: Boolean = this.aufgedeckt,
-    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum)
+    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder)
 
     fun speichern(): String = listOfNotNull(
         breite,
@@ -102,20 +104,25 @@ class Spiel(
         if (aufgedeckt) "1" else "0",
         // Ein neunter Teil kennzeichnet "Zwei Farben".
         if (zweiFarben) tanks.ziffern() else null,
+        // Gewürfelte Quellenplätze; ohne diesen Teil gelten die festen.
+        if (zweiFarben) QUELLEN + startfelder.joinToString(",") else null,
         // Ein letzter Teil "R" kennzeichnet "Rundum".
         if (rundum) RUNDUM else null,
     ).joinToString(";")
 
     companion object {
         private const val RUNDUM = "R"
+        private const val QUELLEN = "Q"
 
         /** Liest einen gespeicherten Stand; null, wenn er unbrauchbar ist. */
         fun laden(text: String): Spiel? {
             val alle = text.split(";")
             val rundum = alle.last() == RUNDUM
-            val teile = if (rundum) alle.dropLast(1) else alle
+            val ohneRundum = if (rundum) alle.dropLast(1) else alle
+            val gewuerfelt = ohneRundum.last().startsWith(QUELLEN)
+            val teile = if (gewuerfelt) ohneRundum.dropLast(1) else ohneRundum
             // Version 1.0.2 speicherte ohne Zeit und "aufgedeckt" (6 Teile).
-            if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6) return null
+            if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6 || gewuerfelt && teile.size != 9) return null
             val zweiFarben = teile.size == 9
             val breite = teile[0].toIntOrNull() ?: return null
             val hoehe = teile[1].toIntOrNull() ?: return null
@@ -138,7 +145,14 @@ class Spiel(
             } else {
                 IntArray(anzahl)
             }
-            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum)
+            val startfelder = if (gewuerfelt) {
+                val felder = ohneRundum.last().removePrefix(QUELLEN).split(",").map { it.toIntOrNull() ?: return null }
+                if (felder.size != 2 || felder[0] == felder[1] || felder.any { it !in 0 until anzahl }) return null
+                felder.toIntArray()
+            } else {
+                quellen(breite, hoehe, zweiFarben)
+            }
+            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder)
         }
 
         private fun IntArray.ziffern() = joinToString("") { it.toString(36) }

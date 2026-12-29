@@ -14,13 +14,13 @@ class ZweiFarbenTest {
     private fun Spiel.tanks() = IntArray(anzahl) { tank(it) }
 
     private fun Spiel.loeser() =
-        Loeser(breite, hoehe, zustaende(), quellen(breite, hoehe, true), tanks())
+        Loeser(breite, hoehe, zustaende(), quellfelder(), tanks())
 
     /** Unabhängige Gegenprobe: zählt alle Lösungen durch Probieren. */
     private fun anzahlLoesungen(spiel: Spiel): Int {
         val b = spiel.breite
         val h = spiel.hoehe
-        val quellen = quellen(b, h, true)
+        val quellen = spiel.quellfelder()
         val tanks = spiel.tanks()
         val wahl = IntArray(b * h)
         fun suche(i: Int): Int {
@@ -115,7 +115,7 @@ class ZweiFarbenTest {
             var kreuze = 0
             repeat(anzahl) {
                 val spiel = GeneratorZwei.erzeuge(b, b, zufall)
-                val ohne = Loeser(b, b, spiel.zustaende(), quellen(b, b, true))
+                val ohne = Loeser(b, b, spiel.zustaende(), spiel.quellfelder())
                 assertTrue(ohne.loesen())
                 offen += (0 until b * b).count { !ohne.istEindeutig(it) }
                 kreuze += (0 until b * b).count { spiel.zustand(it) == 15 || spiel.zustand(it) == BRUECKE_GERADE }
@@ -138,7 +138,7 @@ class ZweiFarbenTest {
             }
             assertTrue(spiel.rundum)
             assertFalse(spiel.geloest)
-            val loeser = Loeser(b, b, spiel.zustaende(), quellen(b, b, zwei), spiel.tanks(), rund = true)
+            val loeser = Loeser(b, b, spiel.zustaende(), spiel.quellfelder(), spiel.tanks(), rund = true)
             assertTrue(loeser.loesen())
             assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
             assertTrue(spiel.aufgeloest().geloest)
@@ -176,6 +176,33 @@ class ZweiFarbenTest {
                 for (i in 0 until 49) if (!spiel.istVerbunden(i)) assertTrue(i in offen)
             }
         }
+    }
+
+    @Test
+    fun quellenWechselnHaltenAbstandUndWerdenGespeichert() {
+        val zufall = Random(41)
+        for (rund in listOf(false, true)) for (b in listOf(3, 5, 9, 15)) {
+            val plaetze = HashSet<List<Int>>()
+            repeat(12) {
+                val spiel = GeneratorZwei.erzeuge(b, b, zufall, rund = rund)
+                val (a, c) = spiel.quellfelder().toList()
+                assertTrue(abstand(a, c, b, b, rund) >= mindestabstand(b, b))
+                assertEquals(TUERKIS, spiel.quellfarbe(a))
+                assertEquals(VIOLETT, spiel.quellfarbe(c))
+                plaetze.add(listOf(a, c))
+                val geladen = Spiel.laden(spiel.speichern())!!
+                assertArrayEquals(spiel.quellfelder(), geladen.quellfelder())
+                assertEquals(spiel.speichern(), geladen.speichern())
+            }
+            assertTrue("$b: nur ${plaetze.size} verschiedene Plätze", plaetze.size > 6)
+        }
+    }
+
+    @Test
+    fun aeltererStandOhneQuellenBehaeltDieFestenPlaetze() {
+        val spiel = GeneratorZwei.erzeuge(5, 5, Random(2))
+        val alt = spiel.speichern().split(";").filterNot { it.startsWith("Q") }.joinToString(";")
+        assertArrayEquals(quellen(5, 5, true), Spiel.laden(alt)!!.quellfelder())
     }
 
     @Test

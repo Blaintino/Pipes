@@ -24,7 +24,7 @@ auf „Gelöst!“ sie zurück). Die Uhr läuft nur, solange die App im Vordergr
 ## Modus „Zwei Farben“
 
 Umgeschaltet wird über der Größenwahl; jeder Modus behält sein eigenes Rätsel samt Zeit. Es gibt zwei
-Quellen, Türkis und Violett. Jede Leitung gehört zu genau einer, beide dürfen sich nicht berühren (sonst
+Quellen, Türkis und Violett, die bei jedem neuen Rätsel an anderen Stellen sitzen. Jede Leitung gehört zu genau einer, beide dürfen sich nicht berühren (sonst
 wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 
 - **Brücke:** zwei getrennte Leitungen in einer Kachel, als Kreuzung (Drehen ändert nichts) oder als

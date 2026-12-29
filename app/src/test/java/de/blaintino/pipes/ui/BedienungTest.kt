@@ -18,7 +18,6 @@ import androidx.compose.ui.test.hasText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import de.blaintino.pipes.logik.Loeser
-import de.blaintino.pipes.logik.quellen
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import de.blaintino.pipes.MainActivity
@@ -109,7 +108,7 @@ class BedienungTest {
             spiel.breite,
             spiel.hoehe,
             IntArray(spiel.anzahl) { spiel.zustand(it) },
-            quellen(spiel.breite, spiel.hoehe, spiel.zweiFarben),
+            spiel.quellfelder(),
             IntArray(spiel.anzahl) { spiel.tank(it) },
             spiel.rundum,
         )
