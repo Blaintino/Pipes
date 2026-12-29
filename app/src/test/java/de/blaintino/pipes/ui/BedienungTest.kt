@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import de.blaintino.pipes.logik.Loeser
+import de.blaintino.pipes.logik.quellen
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import de.blaintino.pipes.MainActivity
@@ -51,7 +52,10 @@ class BedienungTest {
     @Before
     fun neuesRaetsel() {
         // Jeder Test beginnt mit einem frischen 5×5-Feld, egal was gespeichert war.
-        regel.runOnUiThread { modell.neu(5, 5) }
+        regel.runOnUiThread {
+            modell.modus(false)
+            modell.neu(5, 5)
+        }
         warten(5)
     }
 
@@ -99,11 +103,17 @@ class BedienungTest {
 
     /** Löst das Rätsel durch Antippen, wie ein Spieler. */
     private fun selbstLoesen() {
-        val loeser = Loeser(spiel.breite, spiel.hoehe, IntArray(spiel.anzahl) { spiel.maske(it) })
+        val loeser = Loeser(
+            spiel.breite,
+            spiel.hoehe,
+            IntArray(spiel.anzahl) { spiel.zustand(it) },
+            quellen(spiel.breite, spiel.hoehe, spiel.zweiFarben),
+            IntArray(spiel.anzahl) { spiel.tank(it) },
+        )
         assertTrue(loeser.loesen())
         val ziel = loeser.loesung()!!
         regel.runOnUiThread {
-            for (i in ziel.indices) while (!spiel.geloest && spiel.maske(i) != ziel[i]) modell.antippen(i, false)
+            for (i in ziel.indices) while (!spiel.geloest && spiel.zustand(i) != ziel[i]) modell.antippen(i, false)
         }
         regel.waitForIdle()
     }
@@ -163,30 +173,69 @@ class BedienungTest {
         regel.onNodeWithTag("gewinn").assertDoesNotExist()
     }
 
+    private fun zweiFarben() {
+        regel.onNodeWithText("Zwei Farben").performClick()
+        bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
+        regel.runOnUiThread { modell.neu(7, 7) }
+        warten(7)
+    }
+
+    @Test
+    fun jederModusBehaeltSeinRaetsel() {
+        vorne(true)
+        regel.onRoot().performTouchInput { down(ort(7)); up() }
+        regel.waitForIdle()
+        val klassisch = spiel.speichern()
+
+        zweiFarben()
+        warteSekunden(50)
+        regel.onNodeWithText("Klassisch").performClick()
+        regel.waitForIdle()
+        // Die Zeit im anderen Modus zählt nicht für das klassische Rätsel.
+        assertFalse(spiel.zweiFarben)
+        assertEquals(1, spiel.zuege)
+        assertEquals(klassisch.split(";").take(6), spiel.speichern().split(";").take(6))
+        assertTrue(spiel.zeit < 5_000)
+
+        regel.onNodeWithText("Zwei Farben").performClick()
+        regel.waitForIdle()
+        assertEquals(7, spiel.breite)
+        assertEquals(50_000.0, spiel.zeit.toDouble(), 1_000.0)
+    }
+
+    @Test
+    fun zweiFarbenSelbstLoesen() {
+        vorne(true)
+        zweiFarben()
+        selbstLoesen()
+        assertTrue(spiel.geloest)
+        regel.onNodeWithTag("gewinn").assertIsDisplayed()
+    }
+
     @Test
     fun antippenDreht() {
-        val vorher = spiel.maske(7)
+        val vorher = spiel.zustand(7)
         val punkt = ort(7)
         regel.onRoot().performTouchInput { down(punkt); up() }
         regel.waitForIdle()
-        assertEquals(drehen(vorher), spiel.maske(7))
+        assertEquals(drehen(vorher), spiel.zustand(7))
         assertEquals(1, spiel.zuege)
     }
 
     @Test
     fun haltenUndMitZweitemFingerAntippenFixiert() {
-        val vorher = spiel.maske(3)
+        val vorher = spiel.zustand(3)
         val knopf = fixierKnopf()
         val punkt = ort(3)
         regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
         regel.waitForIdle()
         assertTrue(spiel.istFest(3))
-        assertEquals(vorher, spiel.maske(3))
+        assertEquals(vorher, spiel.zustand(3))
 
         // Ohne Halten dreht ein fixiertes Feld nicht.
         regel.onRoot().performTouchInput { down(punkt); up() }
         regel.waitForIdle()
-        assertEquals(vorher, spiel.maske(3))
+        assertEquals(vorher, spiel.zustand(3))
 
         regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
         regel.waitForIdle()

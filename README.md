@@ -20,6 +20,16 @@ Bevor ein begonnenes Rätsel verworfen wird, fragt die App nach.
 Wer ein Rätsel selbst löst, sieht eine Gewinnanzeige mit Spielzeit und Zügen (nach „Ansehen“ holt ein Tipp
 auf „Gelöst!“ sie zurück). Die Uhr läuft nur, solange die App im Vordergrund ist und das Spielfeld frei liegt.
 
+## Modus „Zwei Farben“
+
+Umgeschaltet wird über der Größenwahl; jeder Modus behält sein eigenes Rätsel samt Zeit. Es gibt zwei
+Quellen, Türkis und Violett. Jede Leitung gehört zu genau einer, beide dürfen sich nicht berühren (sonst
+wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
+
+- **Brücke:** zwei getrennte Leitungen in einer Kachel, als Kreuzung (Drehen ändert nichts) oder als
+  Doppelbogen (zwei Stellungen).
+- **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
+
 ## Installieren mit Obtainium
 
 Repo-URL `https://github.com/Blaintino/pipes`, kein Filter nötig (Releases `v<Nummer>` mit einer APK).
@@ -43,7 +53,8 @@ Debug-APK gebaut (mit Warnung) und kein Release angelegt.
 ## Technik
 
 - `logik/`: reines Kotlin ohne Android. `Generator` baut einen zufälligen Spannbaum und ändert ihn so lange,
-  bis der `Loeser` ihn allein durch Schlussfolgern eindeutig lösen kann.
+  bis der `Loeser` ihn allein durch Schlussfolgern eindeutig lösen kann. `GeneratorZwei` tut dasselbe mit zwei
+  Bäumen, Brücken und Farbtanks.
 - `ui/`: Jetpack Compose, das Spielfeld auf einer `Canvas` mit eigener Gestenbehandlung.
 - Tests: Logik mit JUnit (Eindeutigkeit zusätzlich durch Ausprobieren geprüft), Gesten mit Robolectric.
 

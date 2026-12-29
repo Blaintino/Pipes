@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.blaintino.pipes.logik.Ansicht
 import de.blaintino.pipes.logik.Generator
+import de.blaintino.pipes.logik.GeneratorZwei
 import de.blaintino.pipes.logik.Spiel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,14 +19,20 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val SCHLUESSEL = "spiel"
+private const val MODUS = "zwei_farben"
+
+/** Jeder Modus behält sein eigenes laufendes Rätsel. */
+private fun schluessel(zweiFarben: Boolean) = if (zweiFarben) "spiel_zwei" else "spiel"
 
 /** Hält das laufende Spiel über Drehungen und speichert es für den nächsten Start. */
 class SpielViewModel(app: Application) : AndroidViewModel(app) {
 
     private val speicher = app.getSharedPreferences("pipes", Context.MODE_PRIVATE)
 
-    var spiel by mutableStateOf(speicher.getString(SCHLUESSEL, null)?.let(Spiel::laden))
+    var zweiFarben by mutableStateOf(speicher.getBoolean(MODUS, false))
+        private set
+
+    var spiel by mutableStateOf(gespeichert(zweiFarben))
         private set
 
     var erzeugtGerade by mutableStateOf(false)
@@ -48,16 +55,42 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     private var seit: Long? = null
 
     init {
-        if (spiel == null) neu(15, 15)
+        if (spiel == null) neuImModus()
+    }
+
+    private fun gespeichert(zwei: Boolean): Spiel? = speicher.getString(schluessel(zwei), null)?.let(Spiel::laden)
+
+    private fun neuImModus() {
+        val seite = if (zweiFarben) 9 else 15
+        neu(seite, seite)
+    }
+
+    fun modus(zwei: Boolean) {
+        if (zwei == zweiFarben) return
+        auftrag?.cancel()
+        erzeugtGerade = true
+        uhrStellen() // Zeit noch dem bisherigen Rätsel gutschreiben
+        zweiFarben = zwei
+        speicher.edit { putBoolean(MODUS, zwei) }
+        spiel = gespeichert(zwei)
+        ansicht = null
+        gewinnAusgeblendet = false
+        erzeugtGerade = false
+        if (spiel == null) neuImModus() else uhrStellen()
     }
 
     fun neu(breite: Int, hoehe: Int) {
         auftrag?.cancel()
         erzeugtGerade = true
         uhrStellen()
+        val zwei = zweiFarben
         auftrag = viewModelScope.launch {
             val neues = withContext(Dispatchers.Default) {
-                Generator.erzeuge(breite, hoehe) { ensureActive() }
+                if (zwei) {
+                    GeneratorZwei.erzeuge(breite, hoehe) { ensureActive() }
+                } else {
+                    Generator.erzeuge(breite, hoehe) { ensureActive() }
+                }
             }
             ansicht = null
             gewinnAusgeblendet = false
@@ -109,6 +142,6 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     private fun uebernehmen(neues: Spiel) {
         if (neues === spiel) return
         spiel = neues
-        speicher.edit { putString(SCHLUESSEL, neues.speichern()) }
+        speicher.edit { putString(schluessel(neues.zweiFarben), neues.speichern()) }
     }
 }

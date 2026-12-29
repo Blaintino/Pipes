@@ -13,6 +13,8 @@ object Farben {
     val rohrVerbunden = Color(0xFF38D6C4)
     val rohrGetrennt = Color(0xFF8490A6)
     val quelle = Color(0xFFFFC857)
+    val rohrViolett = Color(0xFFA779FF)
+    val rohrKonflikt = Color(0xFFFF5D6C)
     val fixierRand = Color(0xFFC8922A)
     val fixierGehalten = Color(0xFF8A6010)
     val rand = Color(0xFF44506A)

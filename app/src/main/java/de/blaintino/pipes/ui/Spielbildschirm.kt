@@ -141,6 +141,11 @@ fun Spielbildschirm(modell: SpielViewModel) {
     }
 
     val groessen: @Composable () -> Unit = {
+        // Jeder Modus behält sein Rätsel, Umschalten verwirft nichts.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("Klassisch", !modell.zweiFarben, Modifier.weight(1f)) { modell.modus(false) }
+            Chip("Zwei Farben", modell.zweiFarben, Modifier.weight(1f)) { modell.modus(true) }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val schnell = spiel != null && spiel.breite == spiel.hoehe && spiel.breite in SCHNELLWAHL
             for (k in SCHNELLWAHL) {
@@ -248,10 +253,17 @@ private fun Status(spiel: Spiel?, antippen: () -> Unit) {
         when {
             spiel == null -> ""
             geloest -> "Gelöst!"
+            spiel.farbkontakt -> "Die Farben berühren sich"
+            // Bei zwei Farben kann alles versorgt sein und trotzdem ein Tank falsch.
+            spiel.anzahlVerbunden == spiel.anzahl -> "Ein Farbtank hat die falsche Farbe"
             else -> "Verbunden: ${spiel.anzahlVerbunden} von ${spiel.anzahl}"
         },
         Modifier.fillMaxWidth().clickable(enabled = geloest, onClick = antippen),
-        color = if (geloest) Farben.rohrVerbunden else Farben.schriftLeise,
+        color = when {
+            geloest -> Farben.rohrVerbunden
+            spiel?.farbkontakt == true -> Farben.rohrKonflikt
+            else -> Farben.schriftLeise
+        },
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
         textAlign = TextAlign.Center,

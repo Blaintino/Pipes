@@ -3,18 +3,29 @@ package de.blaintino.pipes.logik
 /**
  * Löst ein Rätsel allein durch Schlussfolgern (ohne Raten).
  *
- * Je Feld wird die Menge der noch möglichen Ausrichtungen geführt. Regeln:
- * Nachbarn müssen an ihrer Kante übereinstimmen, nichts zeigt über den Rand,
- * es entsteht kein Ring, und keine Teilgruppe darf sich vom Rest abschotten.
+ * Je Feld wird die Menge der noch möglichen Zustände geführt. Regeln: Nachbarn müssen an ihrer
+ * Kante übereinstimmen, nichts zeigt über den Rand, es entsteht kein Ring, zwei Farben berühren
+ * sich nicht, und keine Teilgruppe ohne Quelle darf sich abschotten.
  * Sind am Ende alle Felder eindeutig, hat das Rätsel genau eine Lösung.
  */
-class Loeser(private val breite: Int, private val hoehe: Int, kacheln: IntArray) {
+class Loeser(
+    private val breite: Int,
+    private val hoehe: Int,
+    kacheln: IntArray,
+    private val quellen: IntArray = intArrayOf(mitte(breite, hoehe)),
+    tanks: IntArray? = null,
+) {
     private val anzahl = breite * hoehe
 
-    // Bit m gesetzt = Maske m ist für das Feld noch möglich.
+    // Bit z gesetzt = Zustand z ist für das Feld noch möglich.
     private val moeglich = IntArray(anzahl)
-    private val eltern = IntArray(anzahl) { it }
-    private val groesse = IntArray(anzahl) { 1 }
+
+    // Union-Find über alle Leitungen (Feld * 2 + Kanal).
+    private val eltern = IntArray(anzahl * 2) { it }
+    private val groesse = IntArray(anzahl * 2) { 1 }
+    private val farbe = IntArray(anzahl * 2)
+    private val hatQuelle = BooleanArray(anzahl * 2)
+    private val leitungen = kacheln.sumOf { kanalzahl(it) }
 
     // Schon als sicher verbucht: Bit 1 = Kante nach Osten, Bit 2 = nach Süden.
     private val verbucht = IntArray(anzahl)
@@ -25,12 +36,17 @@ class Loeser(private val breite: Int, private val hoehe: Int, kacheln: IntArray)
     private var widerspruch = false
 
     init {
+        quellen.forEachIndexed { nummer, q ->
+            farbe[q * 2] = 1 shl nummer
+            hatQuelle[q * 2] = true
+        }
+        tanks?.forEachIndexed { i, f -> if (f != 0) farbe[i * 2] = farbe[i * 2] or f }
         for (i in 0 until anzahl) {
-            var m = kacheln[i]
+            var z = kacheln[i]
             var menge = 0
             repeat(4) {
-                menge = menge or (1 shl m)
-                m = drehen(m)
+                menge = menge or (1 shl z)
+                z = drehen(z)
             }
             for (r in RICHTUNGEN) {
                 if (nachbar(i, r, breite, hoehe) < 0) menge = menge and MIT[r].inv()
@@ -95,20 +111,36 @@ class Loeser(private val breite: Int, private val hoehe: Int, kacheln: IntArray)
         }
     }
 
+    /** Die Leitung hinter dem Anschluss [r] oder -1, solange eine Brücke noch unentschieden ist. */
+    private fun knoten(i: Int, r: Int): Int {
+        val menge = moeglich[i]
+        if (menge and BOEGEN == 0) {
+            return if (menge and (1 shl BRUECKE_GERADE) != 0) i * 2 + kanalVon(BRUECKE_GERADE, r) else i * 2
+        }
+        if (Integer.bitCount(menge) != 1) return -1
+        return i * 2 + kanalVon(Integer.numberOfTrailingZeros(menge), r)
+    }
+
     private fun verbinde(i: Int, j: Int, r: Int) {
         val feld = if (r == OST || r == SUED) i else j
         val bit = if (r == OST || r == WEST) 1 else 2
         if (verbucht[feld] and bit != 0) return
+        val von = knoten(i, r)
+        val nach = knoten(j, gegenueber(r))
+        if (von < 0 || nach < 0) return // wird nachgeholt, sobald die Brücke feststeht
         verbucht[feld] = verbucht[feld] or bit
-        val a = wurzel(i)
-        val b = wurzel(j)
-        if (a == b) {
-            widerspruch = true // Ring
+        val a = wurzel(von)
+        val b = wurzel(nach)
+        // Ring, oder zwei Farben bzw. zwei Quellen würden sich verbinden.
+        if (a == b || (farbe[a] or farbe[b]) == (TUERKIS or VIOLETT) || (hatQuelle[a] && hatQuelle[b])) {
+            widerspruch = true
             return
         }
         val (gross, klein) = if (groesse[a] >= groesse[b]) a to b else b to a
         eltern[klein] = gross
         groesse[gross] += groesse[klein]
+        farbe[gross] = farbe[gross] or farbe[klein]
+        hatQuelle[gross] = hatQuelle[gross] || hatQuelle[klein]
     }
 
     private fun wurzel(i: Int): Int {
@@ -120,47 +152,65 @@ class Loeser(private val breite: Int, private val hoehe: Int, kacheln: IntArray)
         return k
     }
 
-    /** Verbietet Ringe und erzwingt den letzten Ausgang einer Teilgruppe. */
+    /** Verbietet Ringe und Farbkontakt und erzwingt den letzten Ausgang einer Teilgruppe. */
     private fun pruefeZusammenhang() {
-        val ausgaenge = IntArray(anzahl)
-        val ausgangFeld = IntArray(anzahl)
-        val ausgangRichtung = IntArray(anzahl)
+        val ausgaenge = IntArray(anzahl * 2)
+        val ausgangFeld = IntArray(anzahl * 2)
+        val ausgangRichtung = IntArray(anzahl * 2)
+        fun merke(wurzel: Int, feld: Int, r: Int) {
+            ausgaenge[wurzel]++
+            ausgangFeld[wurzel] = feld
+            ausgangRichtung[wurzel] = r
+        }
         for (i in 0 until anzahl) {
             for (r in intArrayOf(OST, SUED)) {
                 val j = nachbar(i, r, breite, hoehe)
-                if (j < 0) continue
-                val offen = moeglich[i] and MIT[r] != 0 && moeglich[i] and MIT[r].inv() != 0
-                if (!offen) continue
-                val a = wurzel(i)
-                val b = wurzel(j)
-                if (a == b) {
+                if (j < 0 || moeglich[i] and MIT[r] == 0) continue
+                val sicher = moeglich[i] and MIT[r].inv() == 0
+                if (sicher && verbucht[i] and (if (r == OST) 1 else 2) != 0) continue
+                val von = knoten(i, r)
+                val nach = knoten(j, gegenueber(r))
+                val a = if (von < 0) -1 else wurzel(von)
+                val b = if (nach < 0) -1 else wurzel(nach)
+                if (!sicher && a >= 0 && b >= 0 &&
+                    (a == b || (farbe[a] or farbe[b]) == (TUERKIS or VIOLETT) || (hatQuelle[a] && hatQuelle[b]))
+                ) {
                     einschraenken(i, MIT[r].inv())
-                } else {
-                    for (w in intArrayOf(a, b)) {
-                        ausgaenge[w]++
-                        ausgangFeld[w] = i
-                        ausgangRichtung[w] = r
-                    }
+                    continue
                 }
+                // Eine sichere Kante an einer offenen Brücke zählt als Ausgang, ist aber nichts zum Erzwingen.
+                if (a >= 0) merke(a, i, r)
+                if (b >= 0) merke(b, i, r)
             }
         }
         // Haben sich eben Kanten erledigt, sind die Zählungen erst im nächsten Durchgang gültig.
         if (laenge > 0 || widerspruch) return
         for (i in 0 until anzahl) {
-            // Feststehende, aber noch nicht verbuchte Kanten sind nach bearbeiten() ausgeschlossen.
-            if (wurzel(i) != i || groesse[i] == anzahl) continue
-            when (ausgaenge[i]) {
-                0 -> widerspruch = true
-                1 -> einschraenken(ausgangFeld[i], MIT[ausgangRichtung[i]])
+            for (k in 0..1) {
+                val w = i * 2 + k
+                if (k == 1 && moeglich[i] and BRUECKEN == 0) continue
+                if (wurzel(w) != w || !brauchtAusgang(w)) continue
+                // Die zweite Leitung einer noch offenen Brücke ist bloß ein Platzhalter.
+                if (groesse[w] == 1 && moeglich[i] and BOEGEN != 0 && !istEindeutig(i)) continue
+                when (ausgaenge[w]) {
+                    0 -> widerspruch = true
+                    1 -> einschraenken(ausgangFeld[w], MIT[ausgangRichtung[w]])
+                }
             }
         }
     }
 
+    private fun brauchtAusgang(wurzel: Int): Boolean =
+        if (quellen.size == 1) groesse[wurzel] < leitungen else !hatQuelle[wurzel]
+
     private companion object {
-        /** MIT[r]: alle Masken (als Bitmenge), die den Anschluss r haben. */
+        const val BOEGEN = (1 shl BRUECKE_NO) or (1 shl BRUECKE_OS)
+        const val BRUECKEN = BOEGEN or (1 shl BRUECKE_GERADE)
+
+        /** MIT[r]: alle Zustände (als Bitmenge), die den Anschluss r haben. */
         val MIT = IntArray(9).also { mit ->
             for (r in RICHTUNGEN) {
-                for (m in 0..15) if (m and r != 0) mit[r] = mit[r] or (1 shl m)
+                for (z in 1..BRUECKE_OS) if (arme(z) and r != 0) mit[r] = mit[r] or (1 shl z)
             }
         }
     }

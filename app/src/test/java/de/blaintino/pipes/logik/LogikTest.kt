@@ -11,7 +11,7 @@ import kotlin.random.Random
 
 class LogikTest {
 
-    private fun Spiel.masken() = IntArray(anzahl) { maske(it) }
+    private fun Spiel.masken() = IntArray(anzahl) { zustand(it) }
 
     /** Unabhängige Gegenprobe: zählt alle Lösungen durch Probieren. */
     private fun anzahlLoesungen(b: Int, h: Int, kacheln: IntArray): Int {
@@ -106,7 +106,7 @@ class LogikTest {
         assertTrue(fest.istFest(0))
         assertSame(fest, fest.gedreht(0))
         val frei = fest.fixierungGewechselt(0).gedreht(0)
-        assertEquals(drehen(spiel.maske(0)), frei.maske(0))
+        assertEquals(drehen(spiel.zustand(0)), frei.zustand(0))
         assertEquals(1, frei.zuege)
     }
 

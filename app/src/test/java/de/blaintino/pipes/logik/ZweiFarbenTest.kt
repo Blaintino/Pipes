@@ -1,0 +1,129 @@
+package de.blaintino.pipes.logik
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class ZweiFarbenTest {
+
+    private fun Spiel.zustaende() = IntArray(anzahl) { zustand(it) }
+    private fun Spiel.tanks() = IntArray(anzahl) { tank(it) }
+
+    private fun Spiel.loeser() =
+        Loeser(breite, hoehe, zustaende(), quellen(breite, hoehe, true), tanks())
+
+    /** Unabhängige Gegenprobe: zählt alle Lösungen durch Probieren. */
+    private fun anzahlLoesungen(spiel: Spiel): Int {
+        val b = spiel.breite
+        val h = spiel.hoehe
+        val quellen = quellen(b, h, true)
+        val tanks = spiel.tanks()
+        val wahl = IntArray(b * h)
+        fun suche(i: Int): Int {
+            if (i == b * h) return if (istGeloest(wahl, b, h, quellen, tanks)) 1 else 0
+            var summe = 0
+            var z = spiel.zustand(i)
+            val gesehen = HashSet<Int>()
+            repeat(4) {
+                if (gesehen.add(z)) {
+                    wahl[i] = z
+                    val m = arme(z)
+                    val oben = i >= b && arme(wahl[i - b]) and SUED != 0
+                    val links = i % b > 0 && arme(wahl[i - 1]) and OST != 0
+                    if ((m and NORD != 0) == oben && (m and WEST != 0) == links &&
+                        !(i % b == b - 1 && m and OST != 0) && !(i >= b * (h - 1) && m and SUED != 0)
+                    ) {
+                        summe += suche(i + 1)
+                    }
+                }
+                z = drehen(z)
+            }
+            return summe
+        }
+        return suche(0)
+    }
+
+    @Test
+    fun brueckenFuehrenZweiGetrennteLeitungen() {
+        for (z in listOf(BRUECKE_GERADE, BRUECKE_NO, BRUECKE_OS)) {
+            assertEquals(15, kanalArme(z, 0) or kanalArme(z, 1))
+            assertEquals(0, kanalArme(z, 0) and kanalArme(z, 1))
+        }
+        assertEquals(BRUECKE_GERADE, drehen(BRUECKE_GERADE))
+        assertEquals(BRUECKE_OS, drehen(BRUECKE_NO))
+        assertEquals(BRUECKE_NO, drehen(BRUECKE_OS))
+    }
+
+    @Test
+    fun verbundeneQuellenSindKeineLoesung() {
+        // Eine Reihe von oben links nach unten rechts verbindet beide Quellen.
+        val q = quellen(3, 3, true)
+        val felder = intArrayOf(OST, OST or WEST, WEST or SUED, 0, 0, NORD or SUED, 0, 0, NORD)
+        assertFalse(istGeloest(felder, 3, 3, q))
+        assertEquals(TUERKIS or VIOLETT, netz(felder, 3, 3, q)[q[0] * 2])
+    }
+
+    @Test
+    fun jedesRaetselHatGenauEineLoesung() {
+        val zufall = Random(11)
+        for ((b, h) in listOf(3 to 3, 4 to 4, 5 to 5, 6 to 5)) {
+            repeat(60) {
+                val spiel = GeneratorZwei.erzeuge(b, h, zufall)
+                assertFalse(spiel.geloest)
+                assertEquals("${b}×$h", 1, anzahlLoesungen(spiel))
+                val fertig = spiel.aufgeloest()
+                assertTrue(fertig.geloest)
+                assertTrue("leere Kachel", fertig.zustaende().none { it == 0 })
+                assertFalse(fertig.farbkontakt)
+                assertEquals(b * h, fertig.anzahlVerbunden)
+            }
+        }
+    }
+
+    @Test
+    fun grosseFelderMitBrueckenUndTanks() {
+        val zufall = Random(12)
+        for ((b, h) in listOf(9 to 9, 15 to 15, 25 to 25, 50 to 50, 3 to 50, 50 to 5)) {
+            val start = System.nanoTime()
+            val spiel = GeneratorZwei.erzeuge(b, h, zufall)
+            val ms = (System.nanoTime() - start) / 1_000_000
+            val bruecken = (0 until b * h).count { istBruecke(spiel.zustand(it)) }
+            val tanks = (0 until b * h).count { spiel.tank(it) != 0 }
+            println("$b×$h: $ms ms, $bruecken Brücken, $tanks Tanks")
+            val loeser = spiel.loeser()
+            assertTrue(loeser.loesen())
+            assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
+            assertTrue("leere Kachel", spiel.zustaende().none { it == 0 })
+            val loesung = spiel.aufgeloest()
+            val violett = (0 until b * h).count { loesung.farbe(it, 0) == VIOLETT }
+            assertTrue("Farben ausgewogen: $violett von ${b * h}", violett > b * h / 4 && violett < b * h * 3 / 4)
+            val tankfarben = (0 until b * h).map { spiel.tank(it) }.filter { it != 0 }.toSet()
+            assertEquals("Tank je Farbe", setOf(TUERKIS, VIOLETT), tankfarben)
+            if (b >= 9 && h >= 9) assertTrue("Brücken", bruecken > b * h / 50)
+        }
+    }
+
+    @Test
+    fun geradeBrueckeZaehltNichtAlsZug() {
+        val zufall = Random(13)
+        var spiel: Spiel
+        var feld: Int
+        do {
+            spiel = GeneratorZwei.erzeuge(9, 9, zufall)
+            feld = (0 until 81).indexOfFirst { spiel.zustand(it) == BRUECKE_GERADE }
+        } while (feld < 0)
+        assertSame(spiel, spiel.gedreht(feld))
+    }
+
+    @Test
+    fun speichernUndLaden() {
+        val spiel = GeneratorZwei.erzeuge(9, 7, Random(14)).gedreht(0).fixierungGewechselt(1).mitZeit(500)
+        val kopie = Spiel.laden(spiel.speichern())!!
+        assertTrue(kopie.zweiFarben)
+        assertEquals(spiel.speichern(), kopie.speichern())
+    }
+}

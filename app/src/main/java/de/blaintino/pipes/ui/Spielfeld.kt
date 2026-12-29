@@ -17,7 +17,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -38,6 +40,11 @@ import de.blaintino.pipes.logik.Rechner
 import de.blaintino.pipes.logik.SUED
 import de.blaintino.pipes.logik.Spiel
 import de.blaintino.pipes.logik.WEST
+import de.blaintino.pipes.logik.BRUECKE_GERADE
+import de.blaintino.pipes.logik.TUERKIS
+import de.blaintino.pipes.logik.VIOLETT
+import de.blaintino.pipes.logik.istBruecke
+import de.blaintino.pipes.logik.kanalArme
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -170,7 +177,6 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
     val fuge = minOf(2.dp.toPx(), zelle * 0.08f)
     val seite = zelle - fuge
     val halb = seite / 2
-    val dicke = seite * 0.18f
     val ecke = CornerRadius(minOf(4.dp.toPx(), seite * 0.1f))
 
     for (zeile in zeilen) {
@@ -180,29 +186,105 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
             val mitte = ursprung + Offset(halb, halb)
             val grund = when {
                 spiel.istFest(i) -> Farben.fixiert
-                i == spiel.quelle -> Farben.quellkachel
+                spiel.quellfarbe(i) != 0 -> Farben.quellkachel
                 else -> Farben.kachel
             }
             drawRoundRect(grund, ursprung, Size(seite, seite), ecke)
 
-            val farbe = if (spiel.istVerbunden(i)) Farben.rohrVerbunden else Farben.rohrGetrennt
-            val maske = spiel.maske(i)
-            if (maske and NORD != 0) drawLine(farbe, mitte, mitte + Offset(0f, -halb), dicke)
-            if (maske and OST != 0) drawLine(farbe, mitte, mitte + Offset(halb, 0f), dicke)
-            if (maske and SUED != 0) drawLine(farbe, mitte, mitte + Offset(0f, halb), dicke)
-            if (maske and WEST != 0) drawLine(farbe, mitte, mitte + Offset(-halb, 0f), dicke)
-            drawCircle(farbe, dicke / 2, mitte)
+            zeichneKachel(spiel, i, mitte, seite, grund)
+        }
+    }
+}
 
-            if (i == spiel.quelle) {
-                drawRoundRect(
-                    Farben.quelle,
-                    ursprung + Offset(seite * 0.24f, seite * 0.24f),
-                    Size(seite * 0.52f, seite * 0.52f),
-                    CornerRadius(seite * 0.12f),
-                )
-            } else if (Integer.bitCount(maske) == 1) {
-                drawCircle(farbe, seite * 0.21f, mitte)
+private fun rohrfarbe(farbe: Int): Color = when (farbe) {
+    0 -> Farben.rohrGetrennt
+    TUERKIS -> Farben.rohrVerbunden
+    VIOLETT -> Farben.rohrViolett
+    else -> Farben.rohrKonflikt
+}
+
+/** Rohre, Tank und Quelle einer Kachel. */
+private fun DrawScope.zeichneKachel(spiel: Spiel, i: Int, mitte: Offset, seite: Float, grund: Color) {
+    val zustand = spiel.zustand(i)
+    val halb = seite / 2
+    val dicke = seite * 0.18f
+    if (istBruecke(zustand)) {
+        zeichneBruecke(spiel, i, zustand, mitte, halb, dicke, grund)
+        return
+    }
+    val farbe = rohrfarbe(spiel.farbe(i, 0))
+    arme(mitte, zustand, halb, farbe, dicke)
+    drawCircle(farbe, dicke / 2, mitte)
+
+    val quellfarbe = spiel.quellfarbe(i)
+    val tank = spiel.tank(i)
+    when {
+        quellfarbe != 0 -> {
+            val ecke = mitte - Offset(seite * 0.26f, seite * 0.26f)
+            val flaeche = Size(seite * 0.52f, seite * 0.52f)
+            val rund = CornerRadius(seite * 0.12f)
+            if (spiel.zweiFarben) {
+                drawRoundRect(rohrfarbe(quellfarbe), ecke, flaeche, rund)
+                drawRoundRect(Color.White, ecke, flaeche, rund, style = Stroke(seite * 0.06f))
+            } else {
+                drawRoundRect(Farben.quelle, ecke, flaeche, rund)
             }
         }
+        // Farbtank: Ring in der Sollfarbe, gefüllt erst, wenn die richtige Farbe ankommt.
+        tank != 0 -> {
+            val soll = rohrfarbe(tank)
+            drawCircle(grund, seite * 0.27f, mitte)
+            drawCircle(soll, seite * 0.27f, mitte, style = Stroke(seite * 0.07f))
+            if (spiel.farbe(i, 0) == tank) drawCircle(soll, seite * 0.15f, mitte)
+        }
+        Integer.bitCount(zustand) == 1 -> drawCircle(farbe, seite * 0.21f, mitte)
+    }
+}
+
+private fun DrawScope.arme(mitte: Offset, maske: Int, halb: Float, farbe: Color, dicke: Float) {
+    if (maske and NORD != 0) drawLine(farbe, mitte, mitte + Offset(0f, -halb), dicke)
+    if (maske and OST != 0) drawLine(farbe, mitte, mitte + Offset(halb, 0f), dicke)
+    if (maske and SUED != 0) drawLine(farbe, mitte, mitte + Offset(0f, halb), dicke)
+    if (maske and WEST != 0) drawLine(farbe, mitte, mitte + Offset(-halb, 0f), dicke)
+}
+
+private fun DrawScope.zeichneBruecke(
+    spiel: Spiel,
+    i: Int,
+    zustand: Int,
+    mitte: Offset,
+    halb: Float,
+    dicke: Float,
+    grund: Color,
+) {
+    if (zustand == BRUECKE_GERADE) {
+        // West–Ost läuft unten durch, Nord–Süd mit dunklem Saum darüber hinweg.
+        arme(mitte, kanalArme(zustand, 1), halb, rohrfarbe(spiel.farbe(i, 1)), dicke)
+        drawLine(grund, mitte + Offset(0f, -halb * 0.6f), mitte + Offset(0f, halb * 0.6f), dicke * 2.2f)
+        arme(mitte, kanalArme(zustand, 0), halb, rohrfarbe(spiel.farbe(i, 0)), dicke)
+        return
+    }
+    // Doppelbogen: je ein Viertelkreis um eine Kachelecke.
+    for (kanal in 0..1) {
+        val maske = kanalArme(zustand, kanal)
+        val ecke = mitte + Offset(
+            if (maske and OST != 0) halb else -halb,
+            if (maske and SUED != 0) halb else -halb,
+        )
+        val start = when (maske) {
+            NORD or OST -> 90f
+            OST or SUED -> 180f
+            SUED or WEST -> 270f
+            else -> 0f
+        }
+        drawArc(
+            rohrfarbe(spiel.farbe(i, kanal)),
+            startAngle = start,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = ecke - Offset(halb, halb),
+            size = Size(halb * 2, halb * 2),
+            style = Stroke(dicke),
+        )
     }
 }
