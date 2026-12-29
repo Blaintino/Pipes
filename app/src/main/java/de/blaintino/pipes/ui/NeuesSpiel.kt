@@ -1,6 +1,7 @@
 package de.blaintino.pipes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,7 +79,6 @@ fun NeuesSpiel(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Klassisch", !wahl.zweiFarben, Modifier.weight(1f)) { waehlen(wahl.copy(zweiFarben = false)) }
                 Chip("Zwei Farben", wahl.zweiFarben, Modifier.weight(1f)) { waehlen(wahl.copy(zweiFarben = true)) }
-                Chip("Rundum", wahl.rundum, Modifier.weight(0.8f)) { waehlen(wahl.copy(rundum = !wahl.rundum)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (k in SCHNELLWAHL) {
@@ -86,6 +89,22 @@ fun NeuesSpiel(
                 val schnell = wahl.breite == wahl.hoehe && wahl.breite in SCHNELLWAHL
                 val name = if (schnell) "Eigene" else "${wahl.breite}×${wahl.hoehe}"
                 Chip(name, !schnell, Modifier.weight(1f), eigeneGroesse)
+            }
+            // Kein dritter Modus, sondern ein Zusatz zu beiden: deshalb abgesetzt und als Schalter.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Farben.rand, RoundedCornerShape(16.dp))
+                    .toggleable(wahl.rundum, role = Role.Switch) { waehlen(wahl.copy(rundum = it)) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rundum", color = Farben.schrift, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Feld ohne Rand, für beide Modi", color = Farben.schriftLeise, fontSize = 13.sp)
+                }
+                Switch(checked = wahl.rundum, onCheckedChange = null)
             }
             Button(onClick = starten, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Starten", fontSize = 16.sp, fontWeight = FontWeight.Bold)
