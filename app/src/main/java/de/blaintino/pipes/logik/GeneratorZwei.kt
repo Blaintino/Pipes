@@ -33,9 +33,9 @@ object GeneratorZwei {
         rund: Boolean = false,
     ): Spiel {
         require(breite in MIN_SEITE..MAX_SEITE && hoehe in MIN_SEITE..MAX_SEITE)
-        val quellen = quellen(breite, hoehe, true)
         while (true) {
             abbrechen()
+            val quellen = zufallsQuellen(breite, hoehe, rund, zufall)
             val wald = Wald(breite, hoehe, quellen, zufall, rund)
             if (!wald.wachsen()) continue
             val tanks = IntArray(breite * hoehe)
@@ -109,7 +109,7 @@ object GeneratorZwei {
                 z
             }
             if (!istGeloest(zustaende, breite, hoehe, quellen, tanks, rund)) {
-                return Spiel(breite, hoehe, loesung.copyOf(), zustaende, zweiFarben = true, tanks = tanks.copyOf(), rundum = rund)
+                return Spiel(breite, hoehe, loesung.copyOf(), zustaende, zweiFarben = true, tanks = tanks.copyOf(), rundum = rund, startfelder = quellen)
             }
         }
     }

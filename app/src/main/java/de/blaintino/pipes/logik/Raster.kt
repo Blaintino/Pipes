@@ -1,5 +1,8 @@
 package de.blaintino.pipes.logik
 
+import kotlin.math.abs
+import kotlin.random.Random
+
 /** Anschlüsse einer Kachel als Bits. */
 const val NORD = 1
 const val OST = 2
@@ -55,12 +58,34 @@ fun gegenueber(richtung: Int): Int = drehen(drehen(richtung))
 /** Die Quelle sitzt in der Mitte (abgerundet). */
 fun mitte(breite: Int, hoehe: Int): Int = (hoehe / 2) * breite + breite / 2
 
-/** Klassisch eine Quelle in der Mitte, bei zwei Farben je eine oben links und unten rechts. */
+/**
+ * Die festen Plätze: klassisch in der Mitte, bei zwei Farben oben links und unten rechts.
+ * Neue Rätsel mit zwei Farben würfeln ihre Plätze ([zufallsQuellen]); diese festen gelten nur
+ * noch für ältere Spielstände.
+ */
 fun quellen(breite: Int, hoehe: Int, zweiFarben: Boolean): IntArray {
     if (!zweiFarben) return intArrayOf(mitte(breite, hoehe))
     val erste = (hoehe / 4) * breite + breite / 4
     val zweite = (hoehe - 1 - hoehe / 4) * breite + (breite - 1 - breite / 4)
     return intArrayOf(erste, zweite)
+}
+
+/** Mindestabstand zweier Quellen in Schritten waagerecht plus senkrecht. */
+fun mindestabstand(breite: Int, hoehe: Int): Int = maxOf(2, (breite + hoehe) / 4)
+
+/** Schritte von Feld [a] zu Feld [b]; bei [rund] auch über den Rand. */
+fun abstand(a: Int, b: Int, breite: Int, hoehe: Int, rund: Boolean): Int {
+    fun weite(d: Int, laenge: Int) = abs(d).let { if (rund) minOf(it, laenge - it) else it }
+    return weite(a % breite - b % breite, breite) + weite(a / breite - b / breite, hoehe)
+}
+
+/** Zwei zufällige Quellenplätze (türkis, violett) mit [mindestabstand]. */
+fun zufallsQuellen(breite: Int, hoehe: Int, rund: Boolean, zufall: Random): IntArray {
+    while (true) {
+        val a = zufall.nextInt(breite * hoehe)
+        val b = zufall.nextInt(breite * hoehe)
+        if (abstand(a, b, breite, hoehe, rund) >= mindestabstand(breite, hoehe)) return intArrayOf(a, b)
+    }
 }
 
 /**
