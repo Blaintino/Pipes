@@ -62,7 +62,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var eigeneOffen by rememberSaveable { mutableStateOf(false) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var gehalten by remember { mutableStateOf(false) }
-    val feld = remember { FeldZustand() }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
     val verdeckt = eigeneOffen || nachfrage != null
@@ -83,7 +82,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
             if (spiel != null) {
                 Spielfeld(
                     spiel = spiel,
-                    zustand = feld,
                     ansicht = modell.ansicht,
                     ansichtSetzen = { modell.ansicht = it },
                     wirdGehalten = { gehalten },
@@ -135,6 +133,8 @@ fun Spielbildschirm(modell: SpielViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip("Klassisch", !modell.zweiFarben, Modifier.weight(1f)) { modell.modus(false) }
             Chip("Zwei Farben", modell.zweiFarben, Modifier.weight(1f)) { modell.modus(true) }
+            // Gilt für neue Rätsel in beiden Modi; das laufende bleibt, wie es ist.
+            Chip("Rundum", modell.rundum, Modifier.weight(0.8f)) { modell.rundumWechseln() }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val schnell = spiel != null && spiel.breite == spiel.hoehe && spiel.breite in SCHNELLWAHL

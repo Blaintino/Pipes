@@ -63,19 +63,28 @@ fun quellen(breite: Int, hoehe: Int, zweiFarben: Boolean): IntArray {
     return intArrayOf(erste, zweite)
 }
 
-/** Index des Nachbarfelds in [richtung] oder -1 jenseits des Rands. */
-fun nachbar(i: Int, richtung: Int, breite: Int, hoehe: Int): Int = when (richtung) {
-    NORD -> if (i >= breite) i - breite else -1
-    OST -> if (i % breite < breite - 1) i + 1 else -1
-    SUED -> if (i < breite * (hoehe - 1)) i + breite else -1
-    else -> if (i % breite > 0) i - 1 else -1
+/**
+ * Index des Nachbarfelds in [richtung] oder -1 jenseits des Rands. Bei [rund] gibt es keinen
+ * Rand: links schließt an rechts an und oben an unten.
+ */
+fun nachbar(i: Int, richtung: Int, breite: Int, hoehe: Int, rund: Boolean): Int = when (richtung) {
+    NORD -> if (i >= breite) i - breite else if (rund) i + breite * (hoehe - 1) else -1
+    OST -> if (i % breite < breite - 1) i + 1 else if (rund) i - (breite - 1) else -1
+    SUED -> if (i < breite * (hoehe - 1)) i + breite else if (rund) i % breite else -1
+    else -> if (i % breite > 0) i - 1 else if (rund) i + breite - 1 else -1
 }
 
 /**
  * Farben aller Leitungen (Index: Feld * 2 + Kanal), ausgehend von den Quellen. Eine Kante zählt
  * nur, wenn beide Kacheln dorthin zeigen. 0 = nicht versorgt.
  */
-fun netz(zustaende: IntArray, breite: Int, hoehe: Int, quellen: IntArray): IntArray {
+fun netz(
+    zustaende: IntArray,
+    breite: Int,
+    hoehe: Int,
+    quellen: IntArray,
+    rund: Boolean = false,
+): IntArray {
     val farben = IntArray(zustaende.size * 2)
     val offen = IntArray(zustaende.size * 2)
     quellen.forEachIndexed { nummer, quelle ->
@@ -91,7 +100,7 @@ fun netz(zustaende: IntArray, breite: Int, hoehe: Int, quellen: IntArray): IntAr
             val arme = kanalArme(zustaende[i], knoten % 2)
             for (r in RICHTUNGEN) {
                 if (arme and r == 0) continue
-                val j = nachbar(i, r, breite, hoehe)
+                val j = nachbar(i, r, breite, hoehe, rund)
                 if (j < 0 || arme(zustaende[j]) and gegenueber(r) == 0) continue
                 val ziel = j * 2 + kanalVon(zustaende[j], gegenueber(r))
                 if (farben[ziel] and farbe == 0) {
@@ -114,6 +123,7 @@ fun istGeloest(
     hoehe: Int,
     quellen: IntArray = intArrayOf(mitte(breite, hoehe)),
     tanks: IntArray? = null,
+    rund: Boolean = false,
 ): Boolean {
     var anschluesse = 0
     var leitungen = 0
@@ -122,14 +132,14 @@ fun istGeloest(
         val arme = arme(zustaende[i])
         for (r in RICHTUNGEN) {
             if (arme and r == 0) continue
-            val j = nachbar(i, r, breite, hoehe)
+            val j = nachbar(i, r, breite, hoehe, rund)
             if (j < 0 || arme(zustaende[j]) and gegenueber(r) == 0) return false
             anschluesse++
         }
     }
     // Ein Wald mit einem Baum je Quelle hat genau (Leitungen − Quellen) Kanten.
     if (anschluesse != 2 * (leitungen - quellen.size)) return false
-    val farben = netz(zustaende, breite, hoehe, quellen)
+    val farben = netz(zustaende, breite, hoehe, quellen, rund)
     for (i in zustaende.indices) {
         for (k in 0 until kanalzahl(zustaende[i])) {
             val farbe = farben[i * 2 + k]

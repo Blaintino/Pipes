@@ -54,6 +54,7 @@ class BedienungTest {
         // Jeder Test beginnt mit einem frischen 5×5-Feld, egal was gespeichert war.
         regel.runOnUiThread {
             modell.modus(false)
+            if (modell.rundum) modell.rundumWechseln()
             modell.neu(5, 5)
         }
         warten(5)
@@ -79,6 +80,7 @@ class BedienungTest {
             spiel.breite, spiel.hoehe,
             knoten.size.width.toFloat(), knoten.size.height.toFloat(),
             regel.activity.resources.displayMetrics.density,
+            spiel.rundum,
         )
         val sicht = modell.ansicht ?: rechner.start()
         return knoten.positionInRoot + Offset(
@@ -109,6 +111,7 @@ class BedienungTest {
             IntArray(spiel.anzahl) { spiel.zustand(it) },
             quellen(spiel.breite, spiel.hoehe, spiel.zweiFarben),
             IntArray(spiel.anzahl) { spiel.tank(it) },
+            spiel.rundum,
         )
         assertTrue(loeser.loesen())
         val ziel = loeser.loesung()!!
@@ -210,6 +213,30 @@ class BedienungTest {
         selbstLoesen()
         assertTrue(spiel.geloest)
         regel.onNodeWithTag("gewinn").assertIsDisplayed()
+    }
+
+    @Test
+    fun rundumGiltErstFuersNaechsteRaetsel() {
+        val vorher = spiel.speichern().split(";").take(6)
+        regel.onNodeWithText("Rundum").performClick()
+        regel.waitForIdle()
+        assertFalse(spiel.rundum)
+        assertEquals(vorher, spiel.speichern().split(";").take(6))
+
+        regel.onNodeWithText("Neues Rätsel").performClick()
+        bisFertig { !modell.erzeugtGerade && spiel.rundum }
+        regel.waitForIdle()
+
+        // Die Wiederholung rechts neben dem Feld ist dieselbe Kachel.
+        val feld = (0 until 5).map { it * 5 }.first { spiel.zustand(it) != 15 }
+        val alt = spiel.zustand(feld)
+        val zelle = ort(1).x - ort(0).x
+        regel.onRoot().performTouchInput { down(ort(feld) + Offset(5 * zelle, 0f)); up() }
+        regel.waitForIdle()
+        assertEquals(drehen(alt), spiel.zustand(feld))
+
+        selbstLoesen()
+        assertTrue(spiel.geloest)
     }
 
     @Test

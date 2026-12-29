@@ -15,11 +15,13 @@ class Spiel(
     val zweiFarben: Boolean = false,
     /** Farbtanks: Sollfarbe je Feld oder 0. */
     private val tanks: IntArray = IntArray(breite * hoehe),
+    /** Ohne Rand: links schließt an rechts an und oben an unten. */
+    val rundum: Boolean = false,
 ) {
     val anzahl: Int get() = breite * hoehe
     private val quellen = quellen(breite, hoehe, zweiFarben)
 
-    private val farben = netz(zustaende, breite, hoehe, quellen)
+    private val farben = netz(zustaende, breite, hoehe, quellen, rundum)
 
     /** Felder, deren Leitungen alle an genau einer Quelle hängen. */
     val anzahlVerbunden: Int = (0 until breite * hoehe).count { i ->
@@ -28,7 +30,7 @@ class Spiel(
 
     /** Die beiden Farben sind miteinander verbunden. */
     val farbkontakt: Boolean = farben.any { it == (TUERKIS or VIOLETT) }
-    val geloest: Boolean = istGeloest(zustaende, breite, hoehe, quellen, tanks)
+    val geloest: Boolean = istGeloest(zustaende, breite, hoehe, quellen, tanks, rundum)
 
     /** Hat der Spieler schon etwas getan, das verloren gehen könnte? */
     val angefangen: Boolean get() = !geloest && (zuege > 0 || fest.any { it })
@@ -73,7 +75,7 @@ class Spiel(
         zuege: Int = this.zuege,
         zeit: Long = this.zeit,
         aufgedeckt: Boolean = this.aufgedeckt,
-    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks)
+    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum)
 
     fun speichern(): String = listOfNotNull(
         breite,
@@ -86,14 +88,20 @@ class Spiel(
         if (aufgedeckt) "1" else "0",
         // Ein neunter Teil kennzeichnet "Zwei Farben".
         if (zweiFarben) tanks.ziffern() else null,
+        // Ein letzter Teil "R" kennzeichnet "Rundum".
+        if (rundum) RUNDUM else null,
     ).joinToString(";")
 
     companion object {
+        private const val RUNDUM = "R"
+
         /** Liest einen gespeicherten Stand; null, wenn er unbrauchbar ist. */
         fun laden(text: String): Spiel? {
-            val teile = text.split(";")
+            val alle = text.split(";")
+            val rundum = alle.last() == RUNDUM
+            val teile = if (rundum) alle.dropLast(1) else alle
             // Version 1.0.2 speicherte ohne Zeit und "aufgedeckt" (6 Teile).
-            if (teile.size != 6 && teile.size !in 8..9) return null
+            if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6) return null
             val zweiFarben = teile.size == 9
             val breite = teile[0].toIntOrNull() ?: return null
             val hoehe = teile[1].toIntOrNull() ?: return null
@@ -116,7 +124,7 @@ class Spiel(
             } else {
                 IntArray(anzahl)
             }
-            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks)
+            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum)
         }
 
         private fun IntArray.ziffern() = joinToString("") { it.toString(36) }

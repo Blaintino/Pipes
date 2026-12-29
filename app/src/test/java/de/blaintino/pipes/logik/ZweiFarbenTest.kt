@@ -128,6 +128,36 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun rundumRaetselSindEindeutigUndBleibenBeimSpeichernRundum() {
+        val zufall = Random(21)
+        for (zwei in listOf(false, true)) for (b in listOf(3, 4, 5, 9, 15)) repeat(5) {
+            val spiel = if (zwei) {
+                GeneratorZwei.erzeuge(b, b, zufall, rund = true)
+            } else {
+                Generator.erzeuge(b, b, zufall, rund = true)
+            }
+            assertTrue(spiel.rundum)
+            assertFalse(spiel.geloest)
+            val loeser = Loeser(b, b, spiel.zustaende(), quellen(b, b, zwei), spiel.tanks(), rund = true)
+            assertTrue(loeser.loesen())
+            assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
+            assertTrue(spiel.aufgeloest().geloest)
+            val geladen = Spiel.laden(spiel.speichern())!!
+            assertTrue(geladen.rundum)
+            assertEquals(spiel.speichern(), geladen.speichern())
+        }
+    }
+
+    @Test
+    fun rundumNachbarnSchliessenUeberDenRand() {
+        assertEquals(20, nachbar(0, NORD, 5, 5, rund = true))
+        assertEquals(4, nachbar(0, WEST, 5, 5, rund = true))
+        assertEquals(0, nachbar(4, OST, 5, 5, rund = true))
+        assertEquals(2, nachbar(22, SUED, 5, 5, rund = true))
+        assertEquals(-1, nachbar(0, NORD, 5, 5, rund = false))
+    }
+
+    @Test
     fun geradeBrueckeZaehltNichtAlsZug() {
         val zufall = Random(13)
         var spiel: Spiel

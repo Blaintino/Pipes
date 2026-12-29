@@ -49,18 +49,7 @@ import de.blaintino.pipes.logik.istBruecke
 import de.blaintino.pipes.logik.kanalArme
 import kotlin.math.ceil
 import kotlin.math.floor
-
-/** Zustand des Spielfelds, den auch die Zoomknöpfe brauchen. */
-class FeldZustand {
-    var groesse by mutableStateOf(IntSize.Zero)
-
-    fun rechner(spiel: Spiel, dichte: Float): Rechner? =
-        if (groesse == IntSize.Zero) {
-            null
-        } else {
-            Rechner(spiel.breite, spiel.hoehe, groesse.width.toFloat(), groesse.height.toFloat(), dichte)
-        }
-}
+import kotlin.math.roundToInt
 
 /**
  * Das Spielfeld auf einer Canvas. Antippen meldet [antippen], Ziehen verschiebt, zwei Finger zoomen.
@@ -69,7 +58,6 @@ class FeldZustand {
 @Composable
 fun Spielfeld(
     spiel: Spiel,
-    zustand: FeldZustand,
     ansicht: Ansicht?,
     ansichtSetzen: (Ansicht) -> Unit,
     wirdGehalten: () -> Boolean,
@@ -77,7 +65,14 @@ fun Spielfeld(
     modifier: Modifier = Modifier,
 ) {
     val dichte = LocalDensity.current.density
-    val rechner = remember(spiel.breite, spiel.hoehe, zustand.groesse, dichte) { zustand.rechner(spiel, dichte) }
+    var groesse by remember { mutableStateOf(IntSize.Zero) }
+    val rechner = remember(spiel.breite, spiel.hoehe, spiel.rundum, groesse, dichte) {
+        if (groesse == IntSize.Zero) {
+            null
+        } else {
+            Rechner(spiel.breite, spiel.hoehe, groesse.width.toFloat(), groesse.height.toFloat(), dichte, spiel.rundum)
+        }
+    }
     val sicht = rechner?.let { r -> ansicht?.let(r::begrenzt) ?: r.start() }
 
     // Die Gestenbehandlung läuft durch und liest immer die neuesten Werte.
@@ -90,7 +85,7 @@ fun Spielfeld(
     Canvas(
         modifier
             .clipToBounds()
-            .onSizeChanged { zustand.groesse = it }
+            .onSizeChanged { groesse = it }
             .testTag("spielfeld")
             .semantics { contentDescription = "Spielfeld ${spiel.breite} mal ${spiel.hoehe}" }
             .pointerInput(Unit) {
@@ -171,10 +166,16 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
     val zelle = sicht.zelle
     val links = size.width / 2 - sicht.x * zelle
     val oben = size.height / 2 - sicht.y * zelle
-    val spalten = floor(-links / zelle).toInt().coerceAtLeast(0) until
-        ceil((size.width - links) / zelle).toInt().coerceAtMost(spiel.breite)
-    val zeilen = floor(-oben / zelle).toInt().coerceAtLeast(0) until
-        ceil((size.height - oben) / zelle).toInt().coerceAtMost(spiel.hoehe)
+    // Sichtbare Spalten und Zeilen; mit Rand enden sie am Feld, rundum geht es endlos weiter.
+    var spalten = floor(-links / zelle).toInt() until ceil((size.width - links) / zelle).toInt()
+    var zeilen = floor(-oben / zelle).toInt() until ceil((size.height - oben) / zelle).toInt()
+    if (!spiel.rundum) {
+        spalten = spalten.first.coerceAtLeast(0) until (spalten.last + 1).coerceAtMost(spiel.breite)
+        zeilen = zeilen.first.coerceAtLeast(0) until (zeilen.last + 1).coerceAtMost(spiel.hoehe)
+    }
+    // Rundum ist ein volles Feld um die Bildmitte hell, die Wiederholungen sind abgedunkelt.
+    val hellSpalte = (sicht.x - spiel.breite / 2f).roundToInt()
+    val hellZeile = (sicht.y - spiel.hoehe / 2f).roundToInt()
 
     val fuge = minOf(2.dp.toPx(), zelle * 0.08f)
     val seite = zelle - fuge
@@ -183,7 +184,7 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
 
     for (zeile in zeilen) {
         for (spalte in spalten) {
-            val i = zeile * spiel.breite + spalte
+            val i = zeile.mod(spiel.hoehe) * spiel.breite + spalte.mod(spiel.breite)
             val ursprung = Offset(links + spalte * zelle + fuge / 2, oben + zeile * zelle + fuge / 2)
             val mitte = ursprung + Offset(halb, halb)
             val grund = when {
@@ -194,6 +195,12 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
             drawRoundRect(grund, ursprung, Size(seite, seite), ecke)
 
             zeichneKachel(spiel, i, mitte, seite, grund)
+
+            if (spiel.rundum &&
+                (spalte - hellSpalte !in 0 until spiel.breite || zeile - hellZeile !in 0 until spiel.hoehe)
+            ) {
+                drawRect(Farben.wiederholung, ursprung, Size(seite, seite))
+            }
         }
     }
 }
