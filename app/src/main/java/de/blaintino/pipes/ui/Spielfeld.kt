@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import de.blaintino.pipes.Sprung
 import de.blaintino.pipes.logik.Ansicht
 import de.blaintino.pipes.logik.NORD
 import de.blaintino.pipes.logik.OST
@@ -67,8 +68,8 @@ fun Spielfeld(
     wirdGehalten: () -> Boolean,
     antippen: (feld: Int, fixieren: Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    /** Feld, zu dem gesprungen wird; danach meldet sich [sprungBeendet]. */
-    sprung: Int? = null,
+    /** Sprung zu einem Feld (rot, wenn es falsch steht); danach meldet sich [sprungBeendet]. */
+    sprung: Sprung? = null,
     sprungBeendet: () -> Unit = {},
 ) {
     val dichte = LocalDensity.current.density
@@ -95,7 +96,7 @@ fun Spielfeld(
         val r = aktRechner
         val s = aktSicht
         if (sprung == null || r == null || s == null) return@LaunchedEffect
-        aktSetzen(r.zentriert(s, sprung))
+        aktSetzen(r.zentriert(s, sprung.feld))
         leuchten.snapTo(1f)
         leuchten.animateTo(0f, tween(durationMillis = 1_800, easing = FastOutLinearInEasing))
         sprungBeendet()
@@ -181,7 +182,7 @@ private fun PointerEvent.mitStifttaste(): Boolean = when (changes.firstOrNull()?
     else -> false
 }
 
-private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht, markiert: Int?, staerke: Float) {
+private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht, markiert: Sprung?, staerke: Float) {
     val zelle = sicht.zelle
     val links = size.width / 2 - sicht.x * zelle
     val oben = size.height / 2 - sicht.y * zelle
@@ -220,9 +221,10 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht, markiert: Int?, stae
             ) {
                 drawRect(Farben.wiederholung, ursprung, Size(seite, seite))
             }
-            if (i == markiert && staerke > 0f) {
-                drawRoundRect(Color.White, ursprung, Size(seite, seite), ecke, alpha = staerke * 0.25f)
-                drawRoundRect(Color.White, ursprung, Size(seite, seite), ecke, alpha = staerke, style = Stroke(seite * 0.09f))
+            if (markiert != null && i == markiert.feld && staerke > 0f) {
+                val licht = if (markiert.falsch) Farben.rohrKonflikt else Color.White
+                drawRoundRect(licht, ursprung, Size(seite, seite), ecke, alpha = staerke * 0.35f)
+                drawRoundRect(licht, ursprung, Size(seite, seite), ecke, alpha = staerke, style = Stroke(seite * 0.09f))
             }
         }
     }

@@ -206,6 +206,33 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun falscheStellenSindVersorgtUndWeichenVonDerLoesungAb() {
+        val zufall = Random(51)
+        for (zwei in listOf(false, true)) for (rund in listOf(false, true)) repeat(5) {
+            var spiel = if (zwei) {
+                GeneratorZwei.erzeuge(9, 9, zufall, rund = rund)
+            } else {
+                Generator.erzeuge(9, 9, zufall, rund = rund)
+            }
+            val ziel = spiel.aufgeloest()
+            repeat(200) {
+                spiel = spiel.gedreht(zufall.nextInt(81))
+                val erwartet = (0 until 81).filter { i ->
+                    spiel.zustand(i) != ziel.zustand(i) && (spiel.farbe(i, 0) != 0 || spiel.farbe(i, 1) != 0)
+                }
+                assertEquals(erwartet, spiel.falscheStellen().sorted())
+            }
+            val feld = spiel.falscheStellen().firstOrNull() ?: return@repeat
+            val mit = spiel.mitTipp(feld)
+            assertEquals(1, mit.tipps)
+            assertEquals(1, mit.mitTipp(feld).tipps)
+            val geladen = Spiel.laden(mit.speichern())!!
+            assertEquals(1, geladen.tipps)
+            assertEquals(mit.speichern(), geladen.speichern())
+        }
+    }
+
+    @Test
     fun geradeBrueckeZaehltNichtAlsZug() {
         val zufall = Random(13)
         var spiel: Spiel

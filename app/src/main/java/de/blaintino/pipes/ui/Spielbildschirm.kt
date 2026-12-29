@@ -156,12 +156,12 @@ fun Spielbildschirm(modell: SpielViewModel) {
             Status(spiel, Modifier.weight(1f)) { modell.gewinnAusgeblendet = false }
             if (spiel != null && !spiel.geloest) {
                 OutlinedButton(
-                    onClick = modell::offeneStelleFinden,
-                    modifier = Modifier.height(36.dp).semantics { contentDescription = "Nächste offene Stelle" },
+                    onClick = modell::tipp,
+                    modifier = Modifier.height(36.dp).semantics { contentDescription = "Tipp geben" },
                     border = BorderStroke(1.dp, Farben.rand),
                     contentPadding = PaddingValues(horizontal = 14.dp),
                 ) {
-                    Text("Finden", color = Farben.schrift, fontSize = 14.sp)
+                    Text("Tipp", color = Farben.schrift, fontSize = 14.sp)
                 }
             }
         }

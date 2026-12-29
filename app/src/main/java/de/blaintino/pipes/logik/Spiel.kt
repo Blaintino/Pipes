@@ -19,7 +19,12 @@ class Spiel(
     val rundum: Boolean = false,
     /** Die Felder der Quellen: türkis, dann violett. */
     private val startfelder: IntArray = quellen(breite, hoehe, zweiFarben),
+    /** Felder, die ein Tipp schon als falsch gezeigt hat. */
+    private val gezeigt: Set<Int> = emptySet(),
 ) {
+    /** So viele falsch gedrehte Felder haben Tipps verraten. */
+    val tipps: Int get() = gezeigt.size
+
     val anzahl: Int get() = breite * hoehe
     private val farben = netz(zustaende, breite, hoehe, startfelder, rundum)
 
@@ -62,6 +67,39 @@ class Spiel(
             }
     }
 
+    /**
+     * Versorgte Felder, die anders stehen als in der (einzigen) Lösung, in Fließrichtung: die den
+     * Quellen nächsten zuerst, weil ein früher Fehler alles dahinter mitziehen kann.
+     */
+    fun falscheStellen(): List<Int> {
+        val gesehen = BooleanArray(anzahl * 2)
+        val schlange = ArrayDeque<Int>()
+        for (q in startfelder) {
+            gesehen[q * 2] = true
+            schlange.add(q * 2)
+        }
+        val falsch = LinkedHashSet<Int>()
+        while (schlange.isNotEmpty()) {
+            val knoten = schlange.removeFirst()
+            val i = knoten / 2
+            if (zustaende[i] != loesung[i]) falsch.add(i)
+            for (r in RICHTUNGEN) {
+                if (kanalArme(zustaende[i], knoten % 2) and r == 0) continue
+                val j = nachbar(i, r, breite, hoehe, rundum)
+                if (j < 0 || arme(zustaende[j]) and gegenueber(r) == 0) continue
+                val ziel = j * 2 + kanalVon(zustaende[j], gegenueber(r))
+                if (!gesehen[ziel]) {
+                    gesehen[ziel] = true
+                    schlange.add(ziel)
+                }
+            }
+        }
+        return falsch.toList()
+    }
+
+    /** Merkt, dass ein Tipp [i] gezeigt hat; jedes Feld zählt nur einmal. */
+    fun mitTipp(i: Int): Spiel = if (i in gezeigt) this else kopie(gezeigt = gezeigt + i)
+
     /** Antippen: 90° im Uhrzeigersinn. Fixierte Felder und gelöste Rätsel bleiben. */
     fun gedreht(i: Int): Spiel {
         if (geloest || fest[i] || zustaende[i] == BRUECKE_GERADE) return this
@@ -91,7 +129,8 @@ class Spiel(
         zuege: Int = this.zuege,
         zeit: Long = this.zeit,
         aufgedeckt: Boolean = this.aufgedeckt,
-    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder)
+        gezeigt: Set<Int> = this.gezeigt,
+    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder, gezeigt)
 
     fun speichern(): String = listOfNotNull(
         breite,
@@ -104,6 +143,8 @@ class Spiel(
         if (aufgedeckt) "1" else "0",
         // Ein neunter Teil kennzeichnet "Zwei Farben".
         if (zweiFarben) tanks.ziffern() else null,
+        // Von Tipps gezeigte Felder.
+        if (gezeigt.isNotEmpty()) TIPPS + gezeigt.joinToString(",") else null,
         // Gewürfelte Quellenplätze; ohne diesen Teil gelten die festen.
         if (zweiFarben) QUELLEN + startfelder.joinToString(",") else null,
         // Ein letzter Teil "R" kennzeichnet "Rundum".
@@ -113,6 +154,7 @@ class Spiel(
     companion object {
         private const val RUNDUM = "R"
         private const val QUELLEN = "Q"
+        private const val TIPPS = "T"
 
         /** Liest einen gespeicherten Stand; null, wenn er unbrauchbar ist. */
         fun laden(text: String): Spiel? {
@@ -120,7 +162,9 @@ class Spiel(
             val rundum = alle.last() == RUNDUM
             val ohneRundum = if (rundum) alle.dropLast(1) else alle
             val gewuerfelt = ohneRundum.last().startsWith(QUELLEN)
-            val teile = if (gewuerfelt) ohneRundum.dropLast(1) else ohneRundum
+            val ohneQuellen = if (gewuerfelt) ohneRundum.dropLast(1) else ohneRundum
+            val mitTipps = ohneQuellen.last().startsWith(TIPPS)
+            val teile = if (mitTipps) ohneQuellen.dropLast(1) else ohneQuellen
             // Version 1.0.2 speicherte ohne Zeit und "aufgedeckt" (6 Teile).
             if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6 || gewuerfelt && teile.size != 9) return null
             val zweiFarben = teile.size == 9
@@ -139,6 +183,13 @@ class Spiel(
                 val geloest = istGeloest(zustaende, breite, hoehe)
                 return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, aufgedeckt = geloest)
             }
+            val gezeigt = if (mitTipps) {
+                ohneQuellen.last().removePrefix(TIPPS).split(",")
+                    .map { feld -> feld.toIntOrNull()?.takeIf { it in 0 until anzahl } ?: return null }
+                    .toSet()
+            } else {
+                emptySet()
+            }
             val zeit = teile[6].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             val tanks = if (zweiFarben) {
                 werte(teile[8], anzahl, 0..VIOLETT) ?: return null
@@ -152,7 +203,7 @@ class Spiel(
             } else {
                 quellen(breite, hoehe, zweiFarben)
             }
-            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder)
+            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder, gezeigt)
         }
 
         private fun IntArray.ziffern() = joinToString("") { it.toString(36) }

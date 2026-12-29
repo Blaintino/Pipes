@@ -25,6 +25,9 @@ private const val RUNDUM = "rundum"
 /** Jeder Modus behält sein eigenes laufendes Rätsel. */
 private fun schluessel(zweiFarben: Boolean) = if (zweiFarben) "spiel_zwei" else "spiel"
 
+/** Ein Sprung zu [feld]; [nummer] unterscheidet wiederholte Sprünge zum selben Feld. */
+data class Sprung(val feld: Int, val falsch: Boolean, val nummer: Int)
+
 /** Hält das laufende Spiel über Drehungen und speichert es für den nächsten Start. */
 class SpielViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -49,11 +52,13 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     /** Die Gewinnanzeige wurde mit "Ansehen" weggeklickt. */
     var gewinnAusgeblendet by mutableStateOf(false)
 
-    /** Feld, zu dem das Spielfeld gerade springen und das es hervorheben soll. */
-    var sprung by mutableStateOf<Int?>(null)
+    /** Wohin das Spielfeld gerade springen und was es hervorheben soll. */
+    var sprung by mutableStateOf<Sprung?>(null)
         private set
 
-    private var zuletztGefunden = -1
+    private var zuletztOffen = -1
+    private var zuletztFalsch = -1
+    private var spruenge = 0
 
     private var auftrag: Job? = null
 
@@ -134,13 +139,26 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         uhrStellen()
     }
 
-    /** Springt reihum zur nächsten Stelle, an der noch etwas fehlt. */
-    fun offeneStelleFinden() {
+    /**
+     * Zeigt reihum die versorgten, aber falsch gedrehten Felder; gibt es keine, die nächste
+     * Stelle, an der noch etwas fehlt.
+     */
+    fun tipp() {
         if (erzeugtGerade) return
-        val stellen = spiel?.offeneStellen().orEmpty()
-        val naechste = stellen.firstOrNull { it > zuletztGefunden } ?: stellen.firstOrNull() ?: return
-        zuletztGefunden = naechste
-        sprung = naechste
+        val jetzt = spiel ?: return
+        if (jetzt.geloest) return
+        val falsch = jetzt.falscheStellen()
+        val feld = if (falsch.isNotEmpty()) {
+            // Nach dem zuletzt gezeigten weiter; ist es inzwischen richtig, wieder von vorn.
+            falsch[(falsch.indexOf(zuletztFalsch) + 1) % falsch.size].also {
+                zuletztFalsch = it
+                uebernehmen(jetzt.mitTipp(it))
+            }
+        } else {
+            val offen = jetzt.offeneStellen()
+            (offen.firstOrNull { it > zuletztOffen } ?: offen.firstOrNull() ?: return).also { zuletztOffen = it }
+        }
+        sprung = Sprung(feld, falsch.isNotEmpty(), ++spruenge)
     }
 
     fun sprungBeendet() {
@@ -149,7 +167,8 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun sucheZuruecksetzen() {
         sprung = null
-        zuletztGefunden = -1
+        zuletztOffen = -1
+        zuletztFalsch = -1
     }
 
     fun appVorne(ja: Boolean) {
