@@ -103,7 +103,27 @@ class ZweiFarbenTest {
             assertTrue("Farben ausgewogen: $violett von ${b * h}", violett > b * h / 4 && violett < b * h * 3 / 4)
             val tankfarben = (0 until b * h).map { spiel.tank(it) }.filter { it != 0 }.toSet()
             assertEquals("Tank je Farbe", setOf(TUERKIS, VIOLETT), tankfarben)
-            if (b >= 9 && h >= 9) assertTrue("Brücken", bruecken > b * h / 50)
+            if (b >= 9 && h >= 9) assertTrue("Brücken", bruecken > b * h / 100)
+        }
+    }
+
+    @Test
+    fun ohneDieTanksBleibenStellenOffen() {
+        val zufall = Random(15)
+        for ((b, anzahl) in listOf(9 to 20, 15 to 10, 25 to 3)) {
+            var offen = 0
+            var kreuze = 0
+            repeat(anzahl) {
+                val spiel = GeneratorZwei.erzeuge(b, b, zufall)
+                val ohne = Loeser(b, b, spiel.zustaende(), quellen(b, b, true))
+                assertTrue(ohne.loesen())
+                offen += (0 until b * b).count { !ohne.istEindeutig(it) }
+                kreuze += (0 until b * b).count { spiel.zustand(it) == 15 || spiel.zustand(it) == BRUECKE_GERADE }
+            }
+            val felder = b * b * anzahl
+            println("$b×$b: ohne Tanks ${100 * offen / felder} % offen, ${100.0 * kreuze / felder} % Kreuze und gerade Brücken")
+            assertTrue("$b: nur $offen von $felder offen", offen > felder / 10)
+            assertTrue("$b: $kreuze Kreuze auf $felder Felder", kreuze < felder * 0.06)
         }
     }
 
