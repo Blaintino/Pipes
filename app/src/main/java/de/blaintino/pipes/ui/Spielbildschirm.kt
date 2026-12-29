@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -65,7 +63,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var gehalten by remember { mutableStateOf(false) }
     val feld = remember { FeldZustand() }
-    val dichte = LocalDensity.current.density
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
     val verdeckt = eigeneOffen || nachfrage != null
@@ -74,13 +71,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
     // Vor dem Verwerfen eines begonnenen Rätsels nachfragen.
     fun verwerfen(aktion: () -> Unit) {
         if (spiel?.angefangen == true) nachfrage = aktion else aktion()
-    }
-
-    fun zoomen(faktor: Float) {
-        val s = spiel ?: return
-        val r = feld.rechner(s, dichte) ?: return
-        val jetzt = modell.ansicht?.let(r::begrenzt) ?: r.start()
-        modell.ansicht = r.gezoomt(jetzt, faktor, feld.groesse.width / 2f, feld.groesse.height / 2f)
     }
 
     val brett: @Composable (Modifier) -> Unit = { modifier ->
@@ -161,11 +151,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
     val bedienung: @Composable () -> Unit = {
         // Nach "Ansehen" holt ein Tipp auf "Gelöst!" die Anzeige zurück.
         Status(spiel) { modell.gewinnAusgeblendet = false }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FixierKnopf(gehalten, { gehalten = it }, Modifier.weight(1f))
-            ZoomKnopf("−", "Verkleinern") { zoomen(1 / 1.3f) }
-            ZoomKnopf("+", "Vergrößern") { zoomen(1.3f) }
-        }
+        FixierKnopf(gehalten, { gehalten = it }, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { spiel?.let { verwerfen { modell.neu(it.breite, it.hoehe) } } },
@@ -320,18 +306,5 @@ private fun FixierKnopf(gehalten: Boolean, setzen: (Boolean) -> Unit, modifier: 
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
         )
-    }
-}
-
-@Composable
-private fun ZoomKnopf(zeichen: String, beschreibung: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.size(56.dp).semantics { contentDescription = beschreibung },
-        shape = CircleShape,
-        border = BorderStroke(1.dp, Farben.rand),
-        contentPadding = PaddingValues(0.dp),
-    ) {
-        Text(zeichen, color = Farben.schrift, fontSize = 24.sp)
     }
 }
