@@ -4,7 +4,7 @@ package de.blaintino.pipes.logik
  * Löst ein Rätsel allein durch Schlussfolgern (ohne Raten).
  *
  * Je Feld wird die Menge der noch möglichen Zustände geführt. Regeln: Nachbarn müssen an ihrer
- * Kante übereinstimmen, nichts zeigt über den Rand, es entsteht kein Ring, zwei Farben berühren
+ * Kante übereinstimmen, nichts zeigt über den Rand (rundum gibt es keinen), es entsteht kein Ring, zwei Farben berühren
  * sich nicht, und keine Teilgruppe ohne Quelle darf sich abschotten.
  * Sind am Ende alle Felder eindeutig, hat das Rätsel genau eine Lösung.
  */
@@ -14,6 +14,7 @@ class Loeser(
     kacheln: IntArray,
     private val quellen: IntArray = intArrayOf(mitte(breite, hoehe)),
     tanks: IntArray? = null,
+    private val rund: Boolean = false,
 ) {
     private val anzahl = breite * hoehe
 
@@ -49,7 +50,7 @@ class Loeser(
                 z = drehen(z)
             }
             for (r in RICHTUNGEN) {
-                if (nachbar(i, r, breite, hoehe) < 0) menge = menge and MIT[r].inv()
+                if (nachbar(i, r, breite, hoehe, rund) < 0) menge = menge and MIT[r].inv()
             }
             moeglich[i] = menge
             if (menge == 0) widerspruch = true
@@ -100,7 +101,7 @@ class Loeser(
 
     private fun bearbeiten(i: Int) {
         for (r in RICHTUNGEN) {
-            val j = nachbar(i, r, breite, hoehe)
+            val j = nachbar(i, r, breite, hoehe, rund)
             if (j < 0 || widerspruch) continue
             if (moeglich[i] and MIT[r] == 0) {
                 einschraenken(j, MIT[gegenueber(r)].inv())
@@ -164,7 +165,7 @@ class Loeser(
         }
         for (i in 0 until anzahl) {
             for (r in intArrayOf(OST, SUED)) {
-                val j = nachbar(i, r, breite, hoehe)
+                val j = nachbar(i, r, breite, hoehe, rund)
                 if (j < 0 || moeglich[i] and MIT[r] == 0) continue
                 val sicher = moeglich[i] and MIT[r].inv() == 0
                 if (sicher && verbucht[i] and (if (r == OST) 1 else 2) != 0) continue

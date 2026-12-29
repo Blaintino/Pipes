@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MODUS = "zwei_farben"
+private const val RUNDUM = "rundum"
 
 /** Jeder Modus behält sein eigenes laufendes Rätsel. */
 private fun schluessel(zweiFarben: Boolean) = if (zweiFarben) "spiel_zwei" else "spiel"
@@ -30,6 +31,10 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     private val speicher = app.getSharedPreferences("pipes", Context.MODE_PRIVATE)
 
     var zweiFarben by mutableStateOf(speicher.getBoolean(MODUS, false))
+        private set
+
+    /** Neue Rätsel haben keinen Rand. */
+    var rundum by mutableStateOf(speicher.getBoolean(RUNDUM, false))
         private set
 
     var spiel by mutableStateOf(gespeichert(zweiFarben))
@@ -79,17 +84,23 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         if (spiel == null) neuImModus() else uhrStellen()
     }
 
+    fun rundumWechseln() {
+        rundum = !rundum
+        speicher.edit { putBoolean(RUNDUM, rundum) }
+    }
+
     fun neu(breite: Int, hoehe: Int) {
         auftrag?.cancel()
         erzeugtGerade = true
         uhrStellen()
         val zwei = zweiFarben
+        val rund = rundum
         auftrag = viewModelScope.launch {
             val neues = withContext(Dispatchers.Default) {
                 if (zwei) {
-                    GeneratorZwei.erzeuge(breite, hoehe) { ensureActive() }
+                    GeneratorZwei.erzeuge(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
                 } else {
-                    Generator.erzeuge(breite, hoehe) { ensureActive() }
+                    Generator.erzeuge(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
                 }
             }
             ansicht = null

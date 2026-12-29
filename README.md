@@ -34,6 +34,13 @@ Die Tanks sind zum Lösen nötig: Ohne ihre Farben bliebe auf quadratischen Feld
 (rund 20 bis 40 %) offen. Auf sehr schmalen Feldern spielt die Farbe kaum eine Rolle. Sehr große Felder
 brauchen zum Erzeugen einige Sekunden.
 
+## Option „Rundum“
+
+Gilt in beiden Modi ab dem nächsten neuen Rätsel. Das Feld hat keinen Rand: Links schließt an rechts an
+und oben an unten. Man verschiebt endlos in alle Richtungen; ein volles Feld um die Bildmitte ist hell,
+die Wiederholungen sind abgedunkelt. Jede Kachel dreht und fixiert sich in allen Wiederholungen zugleich.
+Auch diese Rätsel haben genau eine Lösung, die sich ohne Raten erreichen lässt.
+
 ## Installieren mit Obtainium
 
 Repo-URL `https://github.com/Blaintino/pipes`, kein Filter nötig (Releases `v<Nummer>` mit einer APK).

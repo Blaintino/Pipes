@@ -39,6 +39,19 @@ class AnsichtTest {
     }
 
     @Test
+    fun rundumLaeuftUeberDenRandWeiter() {
+        val rund = Rechner(25, 25, 1000f, 1500f, 3f, rundum = true)
+        val start = rund.start()
+        // Eine volle Feldbreite verschoben sieht alles wieder gleich aus.
+        val einmalRum = rund.verschoben(start, 25 * start.zelle, 0f)
+        assertEquals(start.x, einmalRum.x, 0.001f)
+        // Links neben der ersten Spalte liegt die letzte.
+        val rand = rund.verschoben(start, start.x * start.zelle, 0f)
+        assertEquals(12 * 25 + 24, rund.feld(rand, 499f, 750f))
+        assertEquals(12 * 25, rund.feld(rand, 501f, 750f))
+    }
+
+    @Test
     fun knopfBleibtInDenGrenzen() {
         assertEquals(-135f, knopfWinkel(MIN_SEITE), 0.01f)
         assertEquals(135f, knopfWinkel(MAX_SEITE), 0.01f)

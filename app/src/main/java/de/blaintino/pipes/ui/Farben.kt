@@ -22,6 +22,8 @@ object Farben {
     val schrift = Color(0xFFEEF2F8)
     val schriftLeise = Color(0xFFA9B4C6)
     val aufAkzent = Color(0xFF06201D)
+    /** Schleier über den Wiederholungen im Rundum-Feld. */
+    val wiederholung = Color(0x8011151D)
 }
 
 @Composable

@@ -30,24 +30,25 @@ object GeneratorZwei {
         hoehe: Int,
         zufall: Random = Random.Default,
         abbrechen: () -> Unit = {},
+        rund: Boolean = false,
     ): Spiel {
         require(breite in MIN_SEITE..MAX_SEITE && hoehe in MIN_SEITE..MAX_SEITE)
         val quellen = quellen(breite, hoehe, true)
         while (true) {
             abbrechen()
-            val wald = Wald(breite, hoehe, quellen, zufall)
+            val wald = Wald(breite, hoehe, quellen, zufall, rund)
             if (!wald.wachsen()) continue
             val tanks = IntArray(breite * hoehe)
             for (runde in 0 until MAX_RUNDEN) {
                 abbrechen()
                 wald.tanksSetzen(tanks, anzahlTanks(breite * hoehe))
-                val loeser = Loeser(breite, hoehe, wald.zustaende, quellen, tanks)
+                val loeser = Loeser(breite, hoehe, wald.zustaende, quellen, tanks, rund)
                 check(loeser.loesen()) { "Ein erzeugtes Rätsel muss lösbar sein" }
                 if (loeser.loesung() != null) {
                     // Umbauen kann die Netze verschieben; zu schiefe Rätsel werden verworfen.
                     if (wald.kleinererAnteil() < MINDESTANTEIL) break
                     aufTanksStuetzen(wald, tanks, abbrechen)
-                    return verdrehen(breite, hoehe, wald.zustaende, tanks, quellen, zufall)
+                    return verdrehen(breite, hoehe, wald.zustaende, tanks, quellen, zufall, rund)
                 }
                 // Manche Stellen an Brücken lassen sich durch Umbauen allein nicht entscheiden:
                 // die betroffenen Brücken werden dann zu gewöhnlichen Kacheln.
@@ -64,7 +65,7 @@ object GeneratorZwei {
     private fun aufTanksStuetzen(wald: Wald, tanks: IntArray, abbrechen: () -> Unit) {
         val felder = tanks.size
         fun offenOhneTanks(): Int {
-            val loeser = Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen)
+            val loeser = Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, rund = wald.rund)
             loeser.loesen()
             return (0 until felder).count { !loeser.istEindeutig(it) }
         }
@@ -78,7 +79,7 @@ object GeneratorZwei {
             wald.tanksSetzen(tanks, anzahlTanks(felder))
             val offen = offenOhneTanks()
             val behalten = offen >= bestes && wald.kleinererAnteil() >= MINDESTANTEIL &&
-                Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, tanks).let {
+                Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, tanks, wald.rund).let {
                     it.loesen() && it.loesung() != null
                 }
             if (behalten) {
@@ -99,6 +100,7 @@ object GeneratorZwei {
         tanks: IntArray,
         quellen: IntArray,
         zufall: Random,
+        rund: Boolean,
     ): Spiel {
         while (true) {
             val zustaende = IntArray(loesung.size) { i ->
@@ -106,8 +108,8 @@ object GeneratorZwei {
                 repeat(zufall.nextInt(4)) { z = drehen(z) }
                 z
             }
-            if (!istGeloest(zustaende, breite, hoehe, quellen, tanks)) {
-                return Spiel(breite, hoehe, loesung.copyOf(), zustaende, zweiFarben = true, tanks = tanks.copyOf())
+            if (!istGeloest(zustaende, breite, hoehe, quellen, tanks, rund)) {
+                return Spiel(breite, hoehe, loesung.copyOf(), zustaende, zweiFarben = true, tanks = tanks.copyOf(), rundum = rund)
             }
         }
     }
@@ -118,6 +120,7 @@ object GeneratorZwei {
         val hoehe: Int,
         val quellen: IntArray,
         val zufall: Random,
+        val rund: Boolean,
     ) {
         private val anzahl = breite * hoehe
         val zustaende = IntArray(anzahl)
@@ -146,7 +149,7 @@ object GeneratorZwei {
             // Brücken liegen im Inneren, nicht auf oder direkt neben einer Quelle oder Brücke.
             val gesperrt = BooleanArray(anzahl)
             for (q in quellen) sperren(gesperrt, q)
-            val innen = (0 until anzahl).filter { i -> RICHTUNGEN.all { nachbar(i, it, breite, hoehe) >= 0 } }
+            val innen = (0 until anzahl).filter { i -> RICHTUNGEN.all { nachbar(i, it, breite, hoehe, rund) >= 0 } }
             var uebrig = if (breite < 5 || hoehe < 5) 0 else (anzahl * ANTEIL_BRUECKEN).toInt().coerceAtLeast(1)
             for (i in innen.shuffled(zufall)) {
                 if (uebrig == 0) break
@@ -164,7 +167,7 @@ object GeneratorZwei {
                 var gut = true
                 for (r in RICHTUNGEN) {
                     val a = i * 2 + kanalVon(art, r)
-                    val b = nachbar(i, r, breite, hoehe) * 2
+                    val b = nachbar(i, r, breite, hoehe, rund) * 2
                     if (!passt(a, b)) {
                         gut = false
                         break
@@ -183,7 +186,7 @@ object GeneratorZwei {
             for (i in 0 until anzahl) {
                 if (!istBruecke(zustaende[i])) continue
                 for (r in RICHTUNGEN) {
-                    val j = nachbar(i, r, breite, hoehe)
+                    val j = nachbar(i, r, breite, hoehe, rund)
                     zustaende[j] = zustaende[j] or gegenueber(r)
                 }
             }
@@ -202,7 +205,7 @@ object GeneratorZwei {
                     val i = knoten / 2
                     if (istBruecke(zustaende[i])) continue
                     for (r in RICHTUNGEN) {
-                        val j = nachbar(i, r, breite, hoehe)
+                        val j = nachbar(i, r, breite, hoehe, rund)
                         if (j >= 0 && !istBruecke(zustaende[j])) rand[farbe].add(i to r)
                     }
                 }
@@ -217,7 +220,7 @@ object GeneratorZwei {
                 val (i, r) = liste[k]
                 liste[k] = liste[liste.lastIndex]
                 liste.removeAt(liste.lastIndex)
-                val j = nachbar(i, r, breite, hoehe)
+                val j = nachbar(i, r, breite, hoehe, rund)
                 if (baum[j * 2] >= 0) continue
                 if (Integer.bitCount(zustaende[i]) == 3 && zufall.nextDouble() < KREUZE_MEIDEN) continue
                 zustaende[i] = zustaende[i] or r
@@ -231,7 +234,7 @@ object GeneratorZwei {
 
         /** Anteil der kleineren Farbe an allen Leitungen. */
         fun kleinererAnteil(): Double {
-            val farben = netz(zustaende, breite, hoehe, quellen)
+            val farben = netz(zustaende, breite, hoehe, quellen, rund)
             val eins = farben.count { it == TUERKIS }
             val zwei = farben.count { it == VIOLETT }
             return minOf(eins, zwei).toDouble() / (eins + zwei)
@@ -239,12 +242,12 @@ object GeneratorZwei {
 
         private fun sperren(gesperrt: BooleanArray, i: Int) {
             gesperrt[i] = true
-            for (r in RICHTUNGEN) nachbar(i, r, breite, hoehe).let { if (it >= 0) gesperrt[it] = true }
+            for (r in RICHTUNGEN) nachbar(i, r, breite, hoehe, rund).let { if (it >= 0) gesperrt[it] = true }
         }
 
         /** Hält [ziel] Farbtanks auf Endstücken; ihre Farbe folgt dem aktuellen Wald. */
         fun tanksSetzen(tanks: IntArray, ziel: Int) {
-            val farben = netz(zustaende, breite, hoehe, quellen)
+            val farben = netz(zustaende, breite, hoehe, quellen, rund)
             fun istEnde(i: Int) = !istBruecke(zustaende[i]) && Integer.bitCount(zustaende[i]) == 1 && i !in quellen
             var gesetzt = 0
             for (i in 0 until anzahl) {
@@ -276,19 +279,19 @@ object GeneratorZwei {
             // Unklare Brücken lassen sich nur über ihre Nachbarn beeinflussen.
             for (i in 0 until anzahl) {
                 if (loeser.istEindeutig(i) || !istBruecke(zustaende[i])) continue
-                unklar.add(nachbar(i, RICHTUNGEN.random(zufall), breite, hoehe))
+                unklar.add(nachbar(i, RICHTUNGEN.random(zufall), breite, hoehe, rund))
             }
             val benutzt = BooleanArray(anzahl)
             for (i in unklar) {
                 if (benutzt[i] || istBruecke(zustaende[i])) continue
                 val richtungen = RICHTUNGEN.filter { r ->
-                    val j = nachbar(i, r, breite, hoehe)
+                    val j = nachbar(i, r, breite, hoehe, rund)
                     j >= 0 && zustaende[i] and r == 0 && !istBruecke(zustaende[j])
                 }
                 if (richtungen.isEmpty()) continue
-                val bevorzugt = richtungen.filter { !loeser.istEindeutig(nachbar(i, it, breite, hoehe)) }
+                val bevorzugt = richtungen.filter { !loeser.istEindeutig(nachbar(i, it, breite, hoehe, rund)) }
                 val r = bevorzugt.ifEmpty { richtungen }.random(zufall)
-                val j = nachbar(i, r, breite, hoehe)
+                val j = nachbar(i, r, breite, hoehe, rund)
 
                 // Kanten an Brücken bleiben, die gehören fest dazu.
                 val weg = weg(i * 2, j * 2).filter { (knoten, richtung) ->
@@ -298,7 +301,7 @@ object GeneratorZwei {
                 val unklareKanten = weg.filter { (knoten, _) -> !loeser.istEindeutig(knoten / 2) }
                 val (knoten, weiter) = unklareKanten.ifEmpty { weg }.random(zufall)
                 val a = knoten / 2
-                val b = nachbar(a, weiter, breite, hoehe)
+                val b = nachbar(a, weiter, breite, hoehe, rund)
 
                 zustaende[i] = zustaende[i] or r
                 zustaende[j] = zustaende[j] or gegenueber(r)
@@ -315,7 +318,7 @@ object GeneratorZwei {
         fun verschieben(): Boolean {
             val i = zufall.nextInt(anzahl)
             val r = RICHTUNGEN[zufall.nextInt(4)]
-            val j = nachbar(i, r, breite, hoehe)
+            val j = nachbar(i, r, breite, hoehe, rund)
             if (j < 0 || zustaende[i] and r != 0) return false
             if (istBruecke(zustaende[i]) || istBruecke(zustaende[j])) return false
             if (Integer.bitCount(zustaende[i]) == 3 || Integer.bitCount(zustaende[j]) == 3) return false
@@ -323,7 +326,7 @@ object GeneratorZwei {
             if (kanten.isEmpty()) return false
             val (knoten, weiter) = kanten.random(zufall)
             val a = knoten / 2
-            val b = nachbar(a, weiter, breite, hoehe)
+            val b = nachbar(a, weiter, breite, hoehe, rund)
             zustaende[i] = zustaende[i] or r
             zustaende[j] = zustaende[j] or gegenueber(r)
             zustaende[a] = zustaende[a] and weiter.inv()
@@ -333,7 +336,7 @@ object GeneratorZwei {
 
         /** Kanten an Brücken gehören fest dazu; eine Quelle behält mindestens einen Anschluss. */
         private fun darfWeg(a: Int, r: Int): Boolean {
-            val b = nachbar(a, r, breite, hoehe)
+            val b = nachbar(a, r, breite, hoehe, rund)
             return intArrayOf(a, b).none { istBruecke(zustaende[it]) || (it in quellen && Integer.bitCount(zustaende[it]) == 1) }
         }
 
@@ -353,7 +356,7 @@ object GeneratorZwei {
                 val arme = kanalArme(zustaende[i], k % 2)
                 for (r in RICHTUNGEN) {
                     if (arme and r == 0) continue
-                    val j = nachbar(i, r, breite, hoehe)
+                    val j = nachbar(i, r, breite, hoehe, rund)
                     val g = j * 2 + kanalVon(zustaende[j], gegenueber(r))
                     if (zurueck[g] < 0) {
                         zurueck[g] = k
@@ -386,18 +389,18 @@ object GeneratorZwei {
         fun brueckenAufloesen(loeser: Loeser) {
             val kandidaten = (0 until anzahl).filter { i ->
                 istBruecke(zustaende[i]) &&
-                    (!loeser.istEindeutig(i) || RICHTUNGEN.any { !loeser.istEindeutig(nachbar(i, it, breite, hoehe)) })
+                    (!loeser.istEindeutig(i) || RICHTUNGEN.any { !loeser.istEindeutig(nachbar(i, it, breite, hoehe, rund)) })
             }
             for (i in kandidaten) {
                 // Erst den Weg zwischen den Leitungen suchen, dann die Brücke schließen.
                 val weg = weg(i * 2, i * 2 + 1)
                 val kanten = weg.filter { (knoten, r) ->
-                    knoten / 2 != i && nachbar(knoten / 2, r, breite, hoehe) != i && darfWeg(knoten / 2, r)
+                    knoten / 2 != i && nachbar(knoten / 2, r, breite, hoehe, rund) != i && darfWeg(knoten / 2, r)
                 }
                 if (kanten.isEmpty()) continue
                 val (knoten, r) = kanten.random(zufall)
                 val a = knoten / 2
-                val b = nachbar(a, r, breite, hoehe)
+                val b = nachbar(a, r, breite, hoehe, rund)
                 zustaende[i] = 15
                 zustaende[a] = zustaende[a] and r.inv()
                 zustaende[b] = zustaende[b] and gegenueber(r).inv()
