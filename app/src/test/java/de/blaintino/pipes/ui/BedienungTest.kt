@@ -239,6 +239,39 @@ class BedienungTest {
         assertTrue(spiel.geloest)
     }
 
+    private fun finden() {
+        regel.onNodeWithContentDescription("Nächste offene Stelle").performClick()
+        regel.waitForIdle()
+    }
+
+    /** Die Mitte der Kachel liegt auf dem sichtbaren Spielfeld. */
+    private fun sichtbar(feld: Int) =
+        regel.onNodeWithTag("spielfeld").fetchSemanticsNode().boundsInRoot.contains(ort(feld))
+
+    @Test
+    fun findenSpringtReihumZuOffenenStellen() {
+        regel.runOnUiThread { modell.neu(25, 25) }
+        warten(25)
+        val stellen = spiel.offeneStellen()
+        for (feld in stellen.take(3)) {
+            finden()
+            assertTrue("Feld $feld", sichtbar(feld))
+        }
+        // Die letzte offene Stelle liegt weit weg vom Anfang.
+        regel.runOnUiThread { repeat(stellen.size - 4) { modell.offeneStelleFinden() } }
+        finden()
+        assertTrue(sichtbar(stellen.last()))
+        finden()
+        assertTrue(sichtbar(stellen.first()))
+        assertEquals(0, spiel.zuege)
+    }
+
+    @Test
+    fun findenEntfaelltBeimGeloestenRaetsel() {
+        selbstLoesen()
+        regel.onNodeWithContentDescription("Nächste offene Stelle").assertDoesNotExist()
+    }
+
     @Test
     fun antippenDreht() {
         val vorher = spiel.zustand(7)

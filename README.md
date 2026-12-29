@@ -12,6 +12,7 @@ drehen, bis alle mit der Quelle in der Mitte verbunden sind. Keine offenen Ansch
 | Fixieren / lösen mit dem Stift | Stifttaste drücken und antippen |
 | Verschieben | ziehen |
 | Zoomen | mit zwei Fingern |
+| Offene Stelle suchen | „Finden“ springt reihum zu Feldern ohne Wasser, offenen Rohrenden und falsch gefüllten Tanks |
 
 Größen: 5×5, 9×9, 15×15, 25×25 oder „Eigene“ (3 bis 50 je Richtung). Jedes Rätsel hat genau eine Lösung
 und ist ohne Raten lösbar. Der Spielstand bleibt beim Drehen des Geräts und beim Schließen erhalten.

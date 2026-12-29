@@ -46,6 +46,20 @@ class Spiel(
     /** Die Farbe der Quelle auf diesem Feld oder 0. */
     fun quellfarbe(i: Int): Int = quellen.indexOf(i).let { if (it < 0) 0 else 1 shl it }
 
+    /**
+     * Felder, an denen noch etwas fehlt, in Lesereihenfolge: ohne Wasser, mit offenem Rohrende
+     * oder ein Farbtank mit falscher Farbe. Leer genau dann, wenn das Rätsel gelöst ist.
+     */
+    fun offeneStellen(): List<Int> = (0 until anzahl).filter { i ->
+        (0 until kanalzahl(zustaende[i])).any { farbe(i, it) == 0 } ||
+            (tanks[i] != 0 && farbe(i, 0) != tanks[i]) ||
+            RICHTUNGEN.any { r ->
+                if (arme(zustaende[i]) and r == 0) return@any false
+                val j = nachbar(i, r, breite, hoehe, rundum)
+                j < 0 || arme(zustaende[j]) and gegenueber(r) == 0
+            }
+    }
+
     /** Antippen: 90° im Uhrzeigersinn. Fixierte Felder und gelöste Rätsel bleiben. */
     fun gedreht(i: Int): Spiel {
         if (geloest || fest[i] || zustaende[i] == BRUECKE_GERADE) return this
