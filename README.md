@@ -17,6 +17,9 @@ Größen: 5×5, 9×9, 15×15, 25×25 oder „Eigene“ (3 bis 50 je Richtung). J
 und ist ohne Raten lösbar. Der Spielstand bleibt beim Drehen des Geräts und beim Schließen erhalten.
 Bevor ein begonnenes Rätsel verworfen wird, fragt die App nach.
 
+Wer ein Rätsel selbst löst, sieht eine Gewinnanzeige mit Spielzeit und Zügen (nach „Ansehen“ holt ein Tipp
+auf „Gelöst!“ sie zurück). Die Uhr läuft nur, solange die App im Vordergrund ist und das Spielfeld frei liegt.
+
 ## Installieren mit Obtainium
 
 Repo-URL `https://github.com/Blaintino/pipes`, kein Filter nötig (Releases `v<Nummer>` mit einer APK).

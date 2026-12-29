@@ -2,6 +2,7 @@ package de.blaintino.pipes
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,7 +34,18 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     /** null = noch keine Ansicht gewählt (neues Rätsel). */
     var ansicht by mutableStateOf<Ansicht?>(null)
 
+    /** Die Gewinnanzeige wurde mit "Ansehen" weggeklickt. */
+    var gewinnAusgeblendet by mutableStateOf(false)
+
     private var auftrag: Job? = null
+
+    // Die Uhr läuft nur, wenn die App vorne ist, den Fokus hat und das Spielfeld frei liegt.
+    private var vorne = false
+    private var fokus = false
+    private var verdeckt = false
+
+    /** Zeitpunkt, ab dem noch nicht gutgeschriebene Spielzeit läuft; null = Uhr steht. */
+    private var seit: Long? = null
 
     init {
         if (spiel == null) neu(15, 15)
@@ -42,25 +54,56 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     fun neu(breite: Int, hoehe: Int) {
         auftrag?.cancel()
         erzeugtGerade = true
+        uhrStellen()
         auftrag = viewModelScope.launch {
             val neues = withContext(Dispatchers.Default) {
                 Generator.erzeuge(breite, hoehe) { ensureActive() }
             }
             ansicht = null
+            gewinnAusgeblendet = false
             uebernehmen(neues)
             erzeugtGerade = false
+            uhrStellen()
         }
     }
 
     fun antippen(feld: Int, fixieren: Boolean) {
-        val jetzt = spiel ?: return
         if (erzeugtGerade) return
+        uhrStellen() // erst die Zeit bis zu diesem Zug gutschreiben
+        val jetzt = spiel ?: return
         uebernehmen(if (fixieren) jetzt.fixierungGewechselt(feld) else jetzt.gedreht(feld))
+        uhrStellen()
     }
 
     fun loesungZeigen() {
         if (erzeugtGerade) return
+        uhrStellen()
         spiel?.let { uebernehmen(it.aufgeloest()) }
+        uhrStellen()
+    }
+
+    fun appVorne(ja: Boolean) {
+        vorne = ja
+        uhrStellen()
+    }
+
+    fun appFokus(ja: Boolean) {
+        fokus = ja
+        uhrStellen()
+    }
+
+    /** Ein Blatt oder eine Nachfrage liegt über dem Spielfeld. */
+    fun spielfeldVerdeckt(ja: Boolean) {
+        verdeckt = ja
+        uhrStellen()
+    }
+
+    /** Schreibt die gelaufene Zeit gut und startet oder stoppt die Uhr passend zum Zustand. */
+    private fun uhrStellen() {
+        val jetzt = SystemClock.elapsedRealtime()
+        seit?.let { start -> spiel?.let { uebernehmen(it.mitZeit(jetzt - start)) } }
+        val laeuft = vorne && fokus && !verdeckt && !erzeugtGerade && spiel?.geloest == false
+        seit = if (laeuft) jetzt else null
     }
 
     private fun uebernehmen(neues: Spiel) {

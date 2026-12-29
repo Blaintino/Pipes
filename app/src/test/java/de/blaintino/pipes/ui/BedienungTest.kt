@@ -11,7 +11,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import de.blaintino.pipes.logik.Loeser
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 import de.blaintino.pipes.MainActivity
 import de.blaintino.pipes.SpielViewModel
 import de.blaintino.pipes.logik.Rechner
@@ -77,6 +85,83 @@ class BedienungTest {
 
     private fun fixierKnopf() =
         regel.onNodeWithContentDescription("Fixieren").fetchSemanticsNode().boundsInRoot.center
+
+    private fun warteSekunden(s: Long) = ShadowSystemClock.advanceBy(Duration.ofSeconds(s))
+
+    private fun vorne(ja: Boolean) = regel.runOnUiThread { regel.activity.onWindowFocusChanged(ja) }
+
+    /** Die Zeit bis jetzt gutschreiben, ohne etwas am Feld zu ändern. */
+    private fun zeit(): Long {
+        vorne(false)
+        vorne(true)
+        return spiel.zeit
+    }
+
+    /** Löst das Rätsel durch Antippen, wie ein Spieler. */
+    private fun selbstLoesen() {
+        val loeser = Loeser(spiel.breite, spiel.hoehe, IntArray(spiel.anzahl) { spiel.maske(it) })
+        assertTrue(loeser.loesen())
+        val ziel = loeser.loesung()!!
+        regel.runOnUiThread {
+            for (i in ziel.indices) while (!spiel.geloest && spiel.maske(i) != ziel[i]) modell.antippen(i, false)
+        }
+        regel.waitForIdle()
+    }
+
+    @Test
+    fun uhrStehtOhneFokusImHintergrundUndHinterDemBlatt() {
+        vorne(true)
+        val start = zeit()
+        warteSekunden(10)
+        assertEquals(10_000.0, (zeit() - start).toDouble(), 500.0)
+
+        vorne(false)
+        warteSekunden(100)
+        vorne(true)
+
+        regel.onNodeWithText("Eigene").performClick()
+        regel.waitForIdle()
+        warteSekunden(100)
+        regel.onNodeWithText("Abbrechen").performClick()
+        regel.waitForIdle()
+
+        regel.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        warteSekunden(100)
+        regel.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        vorne(true)
+        assertEquals(10_000.0, (zeit() - start).toDouble(), 1_000.0)
+    }
+
+    @Test
+    fun gewinnanzeigeZeigtDieZeit() {
+        vorne(true)
+        regel.onNodeWithTag("gewinn").assertDoesNotExist()
+        warteSekunden(65)
+        selbstLoesen()
+        regel.onNodeWithTag("gewinn").assertIsDisplayed()
+        regel.onNodeWithText("Zeit: 1:05").assertIsDisplayed()
+
+        warteSekunden(100)
+        assertEquals(1, zeit() / 60_000)
+        assertTrue(zeit() < 67_000)
+
+        regel.onNodeWithText("Ansehen").performClick()
+        regel.onNodeWithTag("gewinn").assertDoesNotExist()
+        regel.onNodeWithText("Gelöst!").performClick()
+        regel.onNode(hasText("Neues Rätsel") and hasAnyAncestor(hasTestTag("gewinn"))).performClick()
+        bisFertig { !modell.erzeugtGerade && !spiel.geloest }
+        regel.waitForIdle()
+        regel.onNodeWithTag("gewinn").assertDoesNotExist()
+        assertTrue(spiel.zeit < 1_000)
+    }
+
+    @Test
+    fun loesungZeigenOhneGewinnanzeige() {
+        regel.onNodeWithText("Lösung zeigen").performClick()
+        regel.waitForIdle()
+        assertTrue(spiel.geloest)
+        regel.onNodeWithTag("gewinn").assertDoesNotExist()
+    }
 
     @Test
     fun antippenDreht() {

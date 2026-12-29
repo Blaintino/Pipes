@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +67,10 @@ fun Spielbildschirm(modell: SpielViewModel) {
     val feld = remember { FeldZustand() }
     val dichte = LocalDensity.current.density
 
+    // Solange etwas über dem Spielfeld liegt, spielt niemand.
+    val verdeckt = eigeneOffen || nachfrage != null
+    LaunchedEffect(verdeckt) { modell.spielfeldVerdeckt(verdeckt) }
+
     // Vor dem Verwerfen eines begonnenen Rätsels nachfragen.
     fun verwerfen(aktion: () -> Unit) {
         if (spiel?.angefangen == true) nachfrage = aktion else aktion()
@@ -93,6 +99,15 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     wirdGehalten = { gehalten },
                     antippen = modell::antippen,
                     modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (spiel != null && spiel.geloest && !spiel.aufgedeckt &&
+                !modell.gewinnAusgeblendet && !modell.erzeugtGerade
+            ) {
+                Gewinnanzeige(
+                    spiel = spiel,
+                    neu = { modell.neu(spiel.breite, spiel.hoehe) },
+                    ansehen = { modell.gewinnAusgeblendet = true },
                 )
             }
             if (modell.erzeugtGerade) {
@@ -139,7 +154,8 @@ fun Spielbildschirm(modell: SpielViewModel) {
     }
 
     val bedienung: @Composable () -> Unit = {
-        Status(spiel)
+        // Nach "Ansehen" holt ein Tipp auf "Gelöst!" die Anzeige zurück.
+        Status(spiel) { modell.gewinnAusgeblendet = false }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FixierKnopf(gehalten, { gehalten = it }, Modifier.weight(1f))
             ZoomKnopf("−", "Verkleinern") { zoomen(1 / 1.3f) }
@@ -226,7 +242,7 @@ private fun Seitenspalte(inhalt: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Status(spiel: Spiel?) {
+private fun Status(spiel: Spiel?, antippen: () -> Unit) {
     val geloest = spiel?.geloest == true
     Text(
         when {
@@ -234,7 +250,7 @@ private fun Status(spiel: Spiel?) {
             geloest -> "Gelöst!"
             else -> "Verbunden: ${spiel.anzahlVerbunden} von ${spiel.anzahl}"
         },
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().clickable(enabled = geloest, onClick = antippen),
         color = if (geloest) Farben.rohrVerbunden else Farben.schriftLeise,
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,

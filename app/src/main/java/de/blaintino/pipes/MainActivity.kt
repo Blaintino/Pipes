@@ -24,4 +24,19 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        modell.appVorne(true)
+    }
+
+    override fun onPause() {
+        modell.appVorne(false)
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        modell.appFokus(hasFocus)
+    }
 }

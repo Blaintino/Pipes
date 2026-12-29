@@ -119,6 +119,35 @@ class LogikTest {
     }
 
     @Test
+    fun zeitZaehltNurBisZurLoesung() {
+        val spiel = Generator.erzeuge(5, 5, Random(8)).mitZeit(1500).gedreht(0).fixierungGewechselt(1)
+        assertEquals(1500, spiel.zeit)
+        val aufgedeckt = spiel.aufgeloest()
+        assertTrue(aufgedeckt.aufgedeckt)
+        assertSame(aufgedeckt, aufgedeckt.mitZeit(1000))
+        assertEquals(1500, Spiel.laden(aufgedeckt.speichern())!!.zeit)
+        assertTrue(Spiel.laden(aufgedeckt.speichern())!!.aufgedeckt)
+    }
+
+    @Test
+    fun alterSpielstandBleibtLesbar() {
+        val spiel = Generator.erzeuge(5, 5, Random(9)).gedreht(0)
+        fun alt(s: Spiel) = s.speichern().split(";").take(6).joinToString(";")
+        val geladen = Spiel.laden(alt(spiel))!!
+        assertEquals(1, geladen.zuege)
+        assertEquals(0, geladen.zeit)
+        assertFalse(geladen.aufgedeckt)
+        assertTrue(Spiel.laden(alt(spiel.aufgeloest()))!!.aufgedeckt)
+    }
+
+    @Test
+    fun zeitAlsText() {
+        assertEquals("0:00", zeitText(999))
+        assertEquals("3:05", zeitText(185_000))
+        assertEquals("1:02:09", zeitText(3_729_000))
+    }
+
+    @Test
     fun speichernUndLaden() {
         val spiel = Generator.erzeuge(7, 4, Random(7)).gedreht(3).fixierungGewechselt(9)
         val kopie = Spiel.laden(spiel.speichern())!!
