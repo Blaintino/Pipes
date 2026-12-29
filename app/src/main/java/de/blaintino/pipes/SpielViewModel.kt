@@ -49,6 +49,12 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     /** Die Gewinnanzeige wurde mit "Ansehen" weggeklickt. */
     var gewinnAusgeblendet by mutableStateOf(false)
 
+    /** Feld, zu dem das Spielfeld gerade springen und das es hervorheben soll. */
+    var sprung by mutableStateOf<Int?>(null)
+        private set
+
+    private var zuletztGefunden = -1
+
     private var auftrag: Job? = null
 
     // Die Uhr läuft nur, wenn die App vorne ist, den Fokus hat und das Spielfeld frei liegt.
@@ -79,6 +85,7 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         speicher.edit { putBoolean(MODUS, zwei) }
         spiel = gespeichert(zwei)
         ansicht = null
+        sucheZuruecksetzen()
         gewinnAusgeblendet = false
         erzeugtGerade = false
         if (spiel == null) neuImModus() else uhrStellen()
@@ -105,6 +112,7 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
             }
             ansicht = null
             gewinnAusgeblendet = false
+            sucheZuruecksetzen()
             uebernehmen(neues)
             erzeugtGerade = false
             uhrStellen()
@@ -124,6 +132,24 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         uhrStellen()
         spiel?.let { uebernehmen(it.aufgeloest()) }
         uhrStellen()
+    }
+
+    /** Springt reihum zur nächsten Stelle, an der noch etwas fehlt. */
+    fun offeneStelleFinden() {
+        if (erzeugtGerade) return
+        val stellen = spiel?.offeneStellen().orEmpty()
+        val naechste = stellen.firstOrNull { it > zuletztGefunden } ?: stellen.firstOrNull() ?: return
+        zuletztGefunden = naechste
+        sprung = naechste
+    }
+
+    fun sprungBeendet() {
+        sprung = null
+    }
+
+    private fun sucheZuruecksetzen() {
+        sprung = null
+        zuletztGefunden = -1
     }
 
     fun appVorne(ja: Boolean) {

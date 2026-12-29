@@ -1,5 +1,8 @@
 package de.blaintino.pipes.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -7,6 +10,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +67,9 @@ fun Spielfeld(
     wirdGehalten: () -> Boolean,
     antippen: (feld: Int, fixieren: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Feld, zu dem gesprungen wird; danach meldet sich [sprungBeendet]. */
+    sprung: Int? = null,
+    sprungBeendet: () -> Unit = {},
 ) {
     val dichte = LocalDensity.current.density
     var groesse by remember { mutableStateOf(IntSize.Zero) }
@@ -81,6 +88,18 @@ fun Spielfeld(
     val aktSetzen by rememberUpdatedState(ansichtSetzen)
     val aktGehalten by rememberUpdatedState(wirdGehalten)
     val aktAntippen by rememberUpdatedState(antippen)
+
+    // Zum gesuchten Feld springen und es kurz aufleuchten lassen.
+    val leuchten = remember { Animatable(0f) }
+    LaunchedEffect(sprung) {
+        val r = aktRechner
+        val s = aktSicht
+        if (sprung == null || r == null || s == null) return@LaunchedEffect
+        aktSetzen(r.zentriert(s, sprung))
+        leuchten.snapTo(1f)
+        leuchten.animateTo(0f, tween(durationMillis = 1_800, easing = FastOutLinearInEasing))
+        sprungBeendet()
+    }
 
     Canvas(
         modifier
@@ -148,7 +167,7 @@ fun Spielfeld(
                 }
             },
     ) {
-        if (sicht != null) zeichne(spiel, sicht)
+        if (sicht != null) zeichne(spiel, sicht, sprung, leuchten.value)
     }
 }
 
@@ -162,7 +181,7 @@ private fun PointerEvent.mitStifttaste(): Boolean = when (changes.firstOrNull()?
     else -> false
 }
 
-private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
+private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht, markiert: Int?, staerke: Float) {
     val zelle = sicht.zelle
     val links = size.width / 2 - sicht.x * zelle
     val oben = size.height / 2 - sicht.y * zelle
@@ -200,6 +219,10 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht) {
                 (spalte - hellSpalte !in 0 until spiel.breite || zeile - hellZeile !in 0 until spiel.hoehe)
             ) {
                 drawRect(Farben.wiederholung, ursprung, Size(seite, seite))
+            }
+            if (i == markiert && staerke > 0f) {
+                drawRoundRect(Color.White, ursprung, Size(seite, seite), ecke, alpha = staerke * 0.25f)
+                drawRoundRect(Color.White, ursprung, Size(seite, seite), ecke, alpha = staerke, style = Stroke(seite * 0.09f))
             }
         }
     }

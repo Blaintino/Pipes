@@ -158,6 +158,27 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun offeneStellenSindLeerGenauBeiGeloestemRaetsel() {
+        val zufall = Random(31)
+        for (zwei in listOf(false, true)) for (rund in listOf(false, true)) repeat(10) {
+            var spiel = if (zwei) {
+                GeneratorZwei.erzeuge(7, 7, zufall, rund = rund)
+            } else {
+                Generator.erzeuge(7, 7, zufall, rund = rund)
+            }
+            assertTrue(spiel.offeneStellen().isNotEmpty())
+            assertTrue(spiel.aufgeloest().offeneStellen().isEmpty())
+            // Auch unterwegs: ohne offene Stellen ist gelöst, und jedes unversorgte Feld ist dabei.
+            repeat(200) {
+                spiel = spiel.gedreht(zufall.nextInt(49))
+                val offen = spiel.offeneStellen()
+                assertEquals(spiel.geloest, offen.isEmpty())
+                for (i in 0 until 49) if (!spiel.istVerbunden(i)) assertTrue(i in offen)
+            }
+        }
+    }
+
+    @Test
     fun geradeBrueckeZaehltNichtAlsZug() {
         val zufall = Random(13)
         var spiel: Spiel

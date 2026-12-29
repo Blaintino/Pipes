@@ -87,6 +87,8 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     wirdGehalten = { gehalten },
                     antippen = modell::antippen,
                     modifier = Modifier.fillMaxSize(),
+                    sprung = modell.sprung,
+                    sprungBeendet = modell::sprungBeendet,
                 )
             }
             if (spiel != null && spiel.geloest && !spiel.aufgedeckt &&
@@ -150,7 +152,19 @@ fun Spielbildschirm(modell: SpielViewModel) {
 
     val bedienung: @Composable () -> Unit = {
         // Nach "Ansehen" holt ein Tipp auf "Gelöst!" die Anzeige zurück.
-        Status(spiel) { modell.gewinnAusgeblendet = false }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Status(spiel, Modifier.weight(1f)) { modell.gewinnAusgeblendet = false }
+            if (spiel != null && !spiel.geloest) {
+                OutlinedButton(
+                    onClick = modell::offeneStelleFinden,
+                    modifier = Modifier.height(36.dp).semantics { contentDescription = "Nächste offene Stelle" },
+                    border = BorderStroke(1.dp, Farben.rand),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Text("Finden", color = Farben.schrift, fontSize = 14.sp)
+                }
+            }
+        }
         FixierKnopf(gehalten, { gehalten = it }, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -233,7 +247,7 @@ private fun Seitenspalte(inhalt: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Status(spiel: Spiel?, antippen: () -> Unit) {
+private fun Status(spiel: Spiel?, modifier: Modifier, antippen: () -> Unit) {
     val geloest = spiel?.geloest == true
     Text(
         when {
@@ -244,7 +258,7 @@ private fun Status(spiel: Spiel?, antippen: () -> Unit) {
             spiel.anzahlVerbunden == spiel.anzahl -> "Ein Farbtank hat die falsche Farbe"
             else -> "Verbunden: ${spiel.anzahlVerbunden} von ${spiel.anzahl}"
         },
-        Modifier.fillMaxWidth().clickable(enabled = geloest, onClick = antippen),
+        modifier.clickable(enabled = geloest, onClick = antippen),
         color = when {
             geloest -> Farben.rohrVerbunden
             spiel?.farbkontakt == true -> Farben.rohrKonflikt

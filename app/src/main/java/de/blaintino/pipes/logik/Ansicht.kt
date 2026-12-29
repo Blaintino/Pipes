@@ -50,6 +50,10 @@ class Rechner(
     fun verschoben(a: Ansicht, dx: Float, dy: Float): Ansicht =
         begrenzt(Ansicht(a.zelle, a.x - dx / a.zelle, a.y - dy / a.zelle))
 
+    /** Holt [feld] in die Mitte und vergrößert dabei mindestens auf 44 dp. */
+    fun zentriert(a: Ansicht, feld: Int): Ansicht =
+        begrenzt(Ansicht(maxOf(a.zelle, 44 * dichte), feld % breite + 0.5f, feld / breite + 0.5f))
+
     /** Zoomt so, dass der Feldpunkt unter (px, py) dort bleibt. */
     fun gezoomt(a: Ansicht, faktor: Float, px: Float, py: Float): Ansicht {
         val zelle = (a.zelle * faktor).coerceIn(kleinste, groesste)
