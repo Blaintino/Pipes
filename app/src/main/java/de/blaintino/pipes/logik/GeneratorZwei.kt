@@ -5,13 +5,24 @@ import kotlin.random.Random
 /**
  * Erzeugt Rätsel für den Modus "Zwei Farben": ein Wald aus zwei Bäumen mit Brücken und
  * Farbtanks, der so lange umgebaut wird, bis der [Loeser] ihn eindeutig bekommt.
+ *
+ * Danach wird weiter umgebaut, bis man die Tankfarben zum Lösen braucht: Dass sich die Farben
+ * nicht berühren, ergibt sich nämlich schon aus "keine offenen Enden, keine Ringe, alles
+ * versorgt" (Drehen ändert die Zahl der Anschlüsse nicht). Farbwissen steckt nur in den Tanks.
  */
 object GeneratorZwei {
 
     private const val MAX_RUNDEN = 300
-    // Beim Umbauen gehen etwa die Hälfte wieder verloren, übrig bleiben rund 6 %.
-    private const val ANTEIL_BRUECKEN = 0.12
-    private const val ANTEIL_TANKS = 0.03
+    // Beim Umbauen gehen etwa die Hälfte wieder verloren, übrig bleiben rund 3 %.
+    private const val ANTEIL_BRUECKEN = 0.06
+    private const val ANTEIL_TANKS = 0.08
+
+    /** So viele Felder sollen ohne die Tanks offenbleiben; mehr ist den Zeitaufwand nicht wert. */
+    private const val ZIEL_OHNE_TANKS = 0.4
+    private const val VERSUCHE_JE_FELD = 12
+
+    /** Wie oft ein vierter Anschluss beim Wachsen verworfen wird: wenige Kreuze, wenig Vorgabe. */
+    private const val KREUZE_MEIDEN = 0.9
     private const val MINDESTANTEIL = 0.3
 
     fun erzeuge(
@@ -35,12 +46,46 @@ object GeneratorZwei {
                 if (loeser.loesung() != null) {
                     // Umbauen kann die Netze verschieben; zu schiefe Rätsel werden verworfen.
                     if (wald.kleinererAnteil() < MINDESTANTEIL) break
+                    aufTanksStuetzen(wald, tanks, abbrechen)
                     return verdrehen(breite, hoehe, wald.zustaende, tanks, quellen, zufall)
                 }
                 // Manche Stellen an Brücken lassen sich durch Umbauen allein nicht entscheiden:
                 // die betroffenen Brücken werden dann zu gewöhnlichen Kacheln.
                 if (runde % 20 == 19) wald.brueckenAufloesen(loeser)
                 wald.umbauen(loeser)
+            }
+        }
+    }
+
+    /**
+     * Verschiebt einzelne Kanten und behält jede Änderung, nach der ohne Tanks mindestens so viel
+     * offen ist wie vorher und das Rätsel mit Tanks eindeutig bleibt.
+     */
+    private fun aufTanksStuetzen(wald: Wald, tanks: IntArray, abbrechen: () -> Unit) {
+        val felder = tanks.size
+        fun offenOhneTanks(): Int {
+            val loeser = Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen)
+            loeser.loesen()
+            return (0 until felder).count { !loeser.istEindeutig(it) }
+        }
+        var bestes = offenOhneTanks()
+        var versuche = felder * VERSUCHE_JE_FELD
+        while (bestes < felder * ZIEL_OHNE_TANKS && versuche-- > 0) {
+            abbrechen()
+            val vorher = wald.zustaende.copyOf()
+            val tanksVorher = tanks.copyOf()
+            if (!wald.verschieben()) continue
+            wald.tanksSetzen(tanks, anzahlTanks(felder))
+            val offen = offenOhneTanks()
+            val behalten = offen >= bestes && wald.kleinererAnteil() >= MINDESTANTEIL &&
+                Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, tanks).let {
+                    it.loesen() && it.loesung() != null
+                }
+            if (behalten) {
+                bestes = offen
+            } else {
+                vorher.copyInto(wald.zustaende)
+                tanksVorher.copyInto(tanks)
             }
         }
     }
@@ -174,6 +219,7 @@ object GeneratorZwei {
                 liste.removeAt(liste.lastIndex)
                 val j = nachbar(i, r, breite, hoehe)
                 if (baum[j * 2] >= 0) continue
+                if (Integer.bitCount(zustaende[i]) == 3 && zufall.nextDouble() < KREUZE_MEIDEN) continue
                 zustaende[i] = zustaende[i] or r
                 zustaende[j] = zustaende[j] or gegenueber(r)
                 aufnehmen(wurzel(j * 2), farbe)
@@ -260,6 +306,29 @@ object GeneratorZwei {
                 zustaende[b] = zustaende[b] and gegenueber(weiter).inv()
                 for (f in intArrayOf(i, j, a, b)) benutzt[f] = true
             }
+        }
+
+        /**
+         * Eine zufällige Kante hinzufügen und eine auf dem Weg zwischen ihren Enden entfernen,
+         * ohne ein neues Kreuz zu erzeugen. False, wenn die gewählte Stelle das nicht zulässt.
+         */
+        fun verschieben(): Boolean {
+            val i = zufall.nextInt(anzahl)
+            val r = RICHTUNGEN[zufall.nextInt(4)]
+            val j = nachbar(i, r, breite, hoehe)
+            if (j < 0 || zustaende[i] and r != 0) return false
+            if (istBruecke(zustaende[i]) || istBruecke(zustaende[j])) return false
+            if (Integer.bitCount(zustaende[i]) == 3 || Integer.bitCount(zustaende[j]) == 3) return false
+            val kanten = weg(i * 2, j * 2).filter { (knoten, richtung) -> darfWeg(knoten / 2, richtung) }
+            if (kanten.isEmpty()) return false
+            val (knoten, weiter) = kanten.random(zufall)
+            val a = knoten / 2
+            val b = nachbar(a, weiter, breite, hoehe)
+            zustaende[i] = zustaende[i] or r
+            zustaende[j] = zustaende[j] or gegenueber(r)
+            zustaende[a] = zustaende[a] and weiter.inv()
+            zustaende[b] = zustaende[b] and gegenueber(weiter).inv()
+            return true
         }
 
         /** Kanten an Brücken gehören fest dazu; eine Quelle behält mindestens einen Anschluss. */

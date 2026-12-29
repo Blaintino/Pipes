@@ -30,6 +30,10 @@ wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
   Doppelbogen (zwei Stellungen).
 - **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
 
+Die Tanks sind zum Lösen nötig: Ohne ihre Farben bliebe auf quadratischen Feldern ab 9×9 ein großer Teil
+(rund 20 bis 40 %) offen. Auf sehr schmalen Feldern spielt die Farbe kaum eine Rolle. Sehr große Felder
+brauchen zum Erzeugen einige Sekunden.
+
 ## Installieren mit Obtainium
 
 Repo-URL `https://github.com/Blaintino/pipes`, kein Filter nötig (Releases `v<Nummer>` mit einer APK).
