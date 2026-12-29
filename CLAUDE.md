@@ -27,4 +27,4 @@ Vorher Plan vorlegen und offene Punkte klären.
   `ANDROID_KEY_PASSWORD`; in der CI aus den Repo-Secrets (`ANDROID_KEYSTORE_BASE64` usw.), gemeinsamer
   Keystore aller Apps des Nutzers. Nie auf Debug-Signatur umstellen, nie einen Keystore erzeugen oder einchecken.
 - Releases `v<run_number>`, nur auf `main` mit Secrets. Vor jedem Release und vor dem ersten Code-Push nachfragen.
-- Das Repo ist privat: Obtainium braucht so ein Token, oder der Nutzer stellt das Repo öffentlich.
+- Das Repo ist öffentlich (seit 29.12.2026): Obtainium braucht kein Token. Keine privaten Daten einchecken.

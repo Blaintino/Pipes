@@ -21,9 +21,7 @@ Bevor ein begonnenes Rätsel verworfen wird, fragt die App nach.
 
 Repo-URL `https://github.com/Blaintino/pipes`, kein Filter nötig (Releases `v<Nummer>` mit einer APK).
 
-Solange das Repo **privat** ist, braucht Obtainium ein GitHub-Token: auf GitHub unter *Settings →
-Developer settings → Fine-grained tokens* eines nur für dieses Repo mit *Contents: Read-only* anlegen und in
-Obtainium unter *Einstellungen → GitHub Personal Access Token* eintragen. Bei öffentlichem Repo entfällt das.
+Das Repo ist öffentlich, ein GitHub-Token ist nicht nötig.
 
 ## Release
 
