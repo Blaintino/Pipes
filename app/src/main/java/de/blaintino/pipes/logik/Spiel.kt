@@ -21,21 +21,30 @@ class Spiel(
     private val startfelder: IntArray = quellen(breite, hoehe, zweiFarben),
     /** Felder, die ein Tipp schon als falsch gezeigt hat. */
     private val gezeigt: Set<Int> = emptySet(),
+    /** Felder mit Farbwechsler. */
+    private val wechsler: BooleanArray = BooleanArray(breite * hoehe),
 ) {
+    val hatWechsler: Boolean get() = wechsler.any { it }
+    fun istWechsler(i: Int): Boolean = wechsler[i]
+    fun wechslerfelder(): BooleanArray = wechsler.copyOf()
+
+    /** Leitungen bzw. Seiten des Feldes, die je eine eigene Farbe haben. */
+    private fun kanaele(i: Int) = kanalzahl(zustaende[i], wechsler[i])
+
     /** So viele falsch gedrehte Felder haben Tipps verraten. */
     val tipps: Int get() = gezeigt.size
 
     val anzahl: Int get() = breite * hoehe
-    private val farben = netz(zustaende, breite, hoehe, startfelder, rundum)
+    private val farben = netz(zustaende, breite, hoehe, startfelder, rundum, wechsler)
 
     /** Felder, deren Leitungen alle an genau einer Quelle hängen. */
     val anzahlVerbunden: Int = (0 until breite * hoehe).count { i ->
-        (0 until kanalzahl(zustaende[i])).all { farben[i * 2 + it] == TUERKIS || farben[i * 2 + it] == VIOLETT }
+        (0 until kanaele(i)).all { farben[i * 2 + it] == TUERKIS || farben[i * 2 + it] == VIOLETT }
     }
 
     /** Die beiden Farben sind miteinander verbunden. */
     val farbkontakt: Boolean = farben.any { it == (TUERKIS or VIOLETT) }
-    val geloest: Boolean = istGeloest(zustaende, breite, hoehe, startfelder, tanks, rundum)
+    val geloest: Boolean = istGeloest(zustaende, breite, hoehe, startfelder, tanks, rundum, wechsler)
 
     /** Hat der Spieler schon etwas getan, das verloren gehen könnte? */
     val angefangen: Boolean get() = !geloest && (zuege > 0 || fest.any { it })
@@ -58,7 +67,7 @@ class Spiel(
      * oder ein Farbtank mit falscher Farbe. Leer genau dann, wenn das Rätsel gelöst ist.
      */
     fun offeneStellen(): List<Int> = (0 until anzahl).filter { i ->
-        (0 until kanalzahl(zustaende[i])).any { farbe(i, it) == 0 } ||
+        (0 until kanaele(i)).any { farbe(i, it) == 0 } ||
             (tanks[i] != 0 && farbe(i, 0) != tanks[i]) ||
             RICHTUNGEN.any { r ->
                 if (arme(zustaende[i]) and r == 0) return@any false
@@ -83,11 +92,15 @@ class Spiel(
             val knoten = schlange.removeFirst()
             val i = knoten / 2
             if (zustaende[i] != loesung[i]) falsch.add(i)
+            if (wechsler[i] && !gesehen[knoten xor 1]) {
+                gesehen[knoten xor 1] = true
+                schlange.add(knoten xor 1)
+            }
             for (r in RICHTUNGEN) {
-                if (kanalArme(zustaende[i], knoten % 2) and r == 0) continue
+                if (kanalArme(zustaende[i], knoten % 2, wechsler[i]) and r == 0) continue
                 val j = nachbar(i, r, breite, hoehe, rundum)
                 if (j < 0 || arme(zustaende[j]) and gegenueber(r) == 0) continue
-                val ziel = j * 2 + kanalVon(zustaende[j], gegenueber(r))
+                val ziel = j * 2 + kanalVon(zustaende[j], gegenueber(r), wechsler[j])
                 if (!gesehen[ziel]) {
                     gesehen[ziel] = true
                     schlange.add(ziel)
@@ -130,7 +143,7 @@ class Spiel(
         zeit: Long = this.zeit,
         aufgedeckt: Boolean = this.aufgedeckt,
         gezeigt: Set<Int> = this.gezeigt,
-    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder, gezeigt)
+    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder, gezeigt, wechsler)
 
     fun speichern(): String = listOfNotNull(
         breite,
@@ -145,6 +158,7 @@ class Spiel(
         if (zweiFarben) tanks.ziffern() else null,
         // Von Tipps gezeigte Felder.
         if (gezeigt.isNotEmpty()) TIPPS + gezeigt.joinToString(",") else null,
+        if (hatWechsler) WECHSLER + (0 until anzahl).filter { wechsler[it] }.joinToString(",") else null,
         // Gewürfelte Quellenplätze; ohne diesen Teil gelten die festen.
         if (zweiFarben) QUELLEN + startfelder.joinToString(",") else null,
         // Ein letzter Teil "R" kennzeichnet "Rundum".
@@ -155,18 +169,21 @@ class Spiel(
         private const val RUNDUM = "R"
         private const val QUELLEN = "Q"
         private const val TIPPS = "T"
+        private const val WECHSLER = "W"
 
         /** Liest einen gespeicherten Stand; null, wenn er unbrauchbar ist. */
         fun laden(text: String): Spiel? {
-            val alle = text.split(";")
-            val rundum = alle.last() == RUNDUM
-            val ohneRundum = if (rundum) alle.dropLast(1) else alle
-            val gewuerfelt = ohneRundum.last().startsWith(QUELLEN)
-            val ohneQuellen = if (gewuerfelt) ohneRundum.dropLast(1) else ohneRundum
-            val mitTipps = ohneQuellen.last().startsWith(TIPPS)
-            val teile = if (mitTipps) ohneQuellen.dropLast(1) else ohneQuellen
+            // Hinter den festen Teilen folgen Zusätze mit Kennbuchstaben, der Reihe nach T, W, Q, R.
+            val teile = text.split(";").toMutableList()
+            fun zusatz(kennung: String): String? =
+                if (teile.last().startsWith(kennung)) teile.removeAt(teile.lastIndex).removePrefix(kennung) else null
+            val rundum = zusatz(RUNDUM) != null
+            val quellenText = zusatz(QUELLEN)
+            val wechslerText = zusatz(WECHSLER)
+            val tippText = zusatz(TIPPS)
             // Version 1.0.2 speicherte ohne Zeit und "aufgedeckt" (6 Teile).
-            if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6 || gewuerfelt && teile.size != 9) return null
+            if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6) return null
+            if ((quellenText != null || wechslerText != null) && teile.size != 9) return null
             val zweiFarben = teile.size == 9
             val breite = teile[0].toIntOrNull() ?: return null
             val hoehe = teile[1].toIntOrNull() ?: return null
@@ -183,27 +200,27 @@ class Spiel(
                 val geloest = istGeloest(zustaende, breite, hoehe)
                 return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, aufgedeckt = geloest)
             }
-            val gezeigt = if (mitTipps) {
-                ohneQuellen.last().removePrefix(TIPPS).split(",")
-                    .map { feld -> feld.toIntOrNull()?.takeIf { it in 0 until anzahl } ?: return null }
-                    .toSet()
-            } else {
-                emptySet()
-            }
+            fun felder(text: String?): List<Int>? =
+                if (text == null) emptyList() else text.split(",").map { feld ->
+                    feld.toIntOrNull()?.takeIf { it in 0 until anzahl } ?: return null
+                }
+            val gezeigt = felder(tippText)?.toSet() ?: return null
+            val wechsler = BooleanArray(anzahl)
+            for (i in felder(wechslerText) ?: return null) wechsler[i] = true
             val zeit = teile[6].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             val tanks = if (zweiFarben) {
                 werte(teile[8], anzahl, 0..VIOLETT) ?: return null
             } else {
                 IntArray(anzahl)
             }
-            val startfelder = if (gewuerfelt) {
-                val felder = ohneRundum.last().removePrefix(QUELLEN).split(",").map { it.toIntOrNull() ?: return null }
-                if (felder.size != 2 || felder[0] == felder[1] || felder.any { it !in 0 until anzahl }) return null
-                felder.toIntArray()
+            val startfelder = if (quellenText != null) {
+                val plaetze = felder(quellenText) ?: return null
+                if (plaetze.size != 2 || plaetze[0] == plaetze[1]) return null
+                plaetze.toIntArray()
             } else {
                 quellen(breite, hoehe, zweiFarben)
             }
-            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder, gezeigt)
+            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder, gezeigt, wechsler)
         }
 
         private fun IntArray.ziffern() = joinToString("") { it.toString(36) }

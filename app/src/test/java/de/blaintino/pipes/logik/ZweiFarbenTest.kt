@@ -14,7 +14,7 @@ class ZweiFarbenTest {
     private fun Spiel.tanks() = IntArray(anzahl) { tank(it) }
 
     private fun Spiel.loeser() =
-        Loeser(breite, hoehe, zustaende(), quellfelder(), tanks())
+        Loeser(breite, hoehe, zustaende(), quellfelder(), tanks(), rundum, wechslerfelder())
 
     /** Unabhängige Gegenprobe: zählt alle Lösungen durch Probieren. */
     private fun anzahlLoesungen(spiel: Spiel): Int {
@@ -24,7 +24,7 @@ class ZweiFarbenTest {
         val tanks = spiel.tanks()
         val wahl = IntArray(b * h)
         fun suche(i: Int): Int {
-            if (i == b * h) return if (istGeloest(wahl, b, h, quellen, tanks)) 1 else 0
+            if (i == b * h) return if (istGeloest(wahl, b, h, quellen, tanks, spiel.rundum, spiel.wechslerfelder())) 1 else 0
             var summe = 0
             var z = spiel.zustand(i)
             val gesehen = HashSet<Int>()
@@ -230,6 +230,57 @@ class ZweiFarbenTest {
             assertEquals(1, geladen.tipps)
             assertEquals(mit.speichern(), geladen.speichern())
         }
+    }
+
+    @Test
+    fun wechslerTauschtDieFarbeUndVerraetBeruehrungen() {
+        // Eine Reihe: Quelle, Wechsler, Endstück. Hinter dem Wechsler ist es violett.
+        val felder = intArrayOf(OST, OST or WEST, WEST, OST, OST or WEST, WEST)
+        val wechsler = booleanArrayOf(false, true, false, false, false, false)
+        val farben = netz(felder, 3, 2, intArrayOf(0, 3), wechsler = wechsler)
+        assertEquals(TUERKIS, farben[0])
+        assertEquals(TUERKIS, farben[3]) // Westseite des Wechslers (zweiter Anschluss)
+        assertEquals(VIOLETT, farben[2]) // Ostseite
+        assertEquals(VIOLETT, farben[4])
+        // Sind beide Quellen über den Wechsler verbunden, gilt das als Berührung.
+        val verbunden = netz(felder, 3, 2, intArrayOf(0, 2), wechsler = wechsler)
+        assertEquals(TUERKIS or VIOLETT, verbunden[0])
+        assertEquals(TUERKIS or VIOLETT, verbunden[4])
+    }
+
+    @Test
+    fun raetselMitWechslernSindEindeutigUndBrauchenSie() {
+        val zufall = Random(61)
+        for (rund in listOf(false, true)) for ((b, anzahl) in listOf(3 to 10, 5 to 20, 9 to 10, 15 to 3)) {
+            var offen = 0
+            repeat(anzahl) {
+                val spiel = GeneratorZwei.erzeuge(b, b, zufall, rund = rund, mitWechslern = true)
+                assertTrue(spiel.hatWechsler || b < 5)
+                for (i in 0 until b * b) if (spiel.istWechsler(i)) assertEquals(2, Integer.bitCount(spiel.zustand(i)))
+                val loeser = spiel.loeser()
+                assertTrue(loeser.loesen())
+                assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
+                assertTrue(spiel.aufgeloest().geloest)
+                if (b == 3 && !rund) assertEquals(1, anzahlLoesungen(spiel))
+                val geladen = Spiel.laden(spiel.speichern())!!
+                assertArrayEquals(spiel.wechslerfelder(), geladen.wechslerfelder())
+                assertEquals(spiel.speichern(), geladen.speichern())
+                val ohne = Loeser(
+                    b, b, spiel.zustaende(), spiel.quellfelder(), spiel.tanks(), rund,
+                    spiel.wechslerfelder(), wechslerUnbekannt = true,
+                )
+                assertTrue(ohne.loesen())
+                offen += (0 until b * b).count { !ohne.istEindeutig(it) }
+            }
+            println("Wechsler $b×$b rund=$rund: ${100 * offen / (b * b * anzahl)} % ohne sie offen")
+            if (b >= 9) assertTrue("$b: nur $offen offen", offen > b * b * anzahl / 10)
+        }
+    }
+
+    @Test
+    fun wechslerAmRandBringenDieErzeugungNichtZumAbsturz() {
+        val zufall = Random(8)
+        repeat(300) { GeneratorZwei.erzeuge(4, 4, zufall, mitWechslern = true) }
     }
 
     @Test

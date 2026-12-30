@@ -239,6 +239,10 @@ private fun DrawScope.zeichneKachel(spiel: Spiel, i: Int, mitte: Offset, seite: 
         zeichneBruecke(spiel, i, zustand, mitte, halb, dicke)
         return
     }
+    if (spiel.istWechsler(i)) {
+        zeichneWechsler(spiel, i, zustand, mitte, halb, dicke)
+        return
+    }
     val farbe = rohrfarbe(spiel.farbe(i, 0))
     arme(mitte, zustand, halb, farbe, dicke)
     drawCircle(farbe, dicke / 2, mitte)
@@ -273,6 +277,34 @@ private fun DrawScope.arme(mitte: Offset, maske: Int, halb: Float, farbe: Color,
     if (maske and OST != 0) drawLine(farbe, mitte, mitte + Offset(halb, 0f), dicke)
     if (maske and SUED != 0) drawLine(farbe, mitte, mitte + Offset(0f, halb), dicke)
     if (maske and WEST != 0) drawLine(farbe, mitte, mitte + Offset(-halb, 0f), dicke)
+}
+
+/**
+ * Farbwechsler: jeder Anschluss in seiner Farbe, in der Mitte eine Raute, halb Türkis, halb
+ * Violett. Die Raute steht immer da, auch wenn noch kein Wasser ankommt.
+ */
+private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
+    for (seite in 0..1) arme(mitte, kanalArme(zustand, seite, true), halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
+    val weite = halb * 0.56f
+    val oben = mitte - Offset(0f, weite)
+    val unten = mitte + Offset(0f, weite)
+    for ((farbe, x) in listOf(Farben.rohrVerbunden to -weite, Farben.rohrViolett to weite)) {
+        val haelfte = Path().apply {
+            moveTo(oben.x, oben.y)
+            lineTo(mitte.x + x, mitte.y)
+            lineTo(unten.x, unten.y)
+            close()
+        }
+        drawPath(haelfte, farbe)
+    }
+    val rand = Path().apply {
+        moveTo(oben.x, oben.y)
+        lineTo(mitte.x + weite, mitte.y)
+        lineTo(unten.x, unten.y)
+        lineTo(mitte.x - weite, mitte.y)
+        close()
+    }
+    drawPath(rand, Color.White, style = Stroke(halb * 0.1f, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.zeichneBruecke(

@@ -16,10 +16,13 @@ object GeneratorZwei {
     // Beim Umbauen gehen etwa die Hälfte wieder verloren, übrig bleiben rund 3 %.
     private const val ANTEIL_BRUECKEN = 0.06
     private const val ANTEIL_TANKS = 0.08
+    private const val ANTEIL_WECHSLER = 0.06
 
     /** So viele Felder sollen ohne die Tanks offenbleiben; mehr ist den Zeitaufwand nicht wert. */
     private const val ZIEL_OHNE_TANKS = 0.4
     private const val VERSUCHE_JE_FELD = 12
+    /** Mit Wechslern braucht es mehr Versuche, bis man sie zum Lösen braucht. */
+    private const val VERSUCHE_JE_FELD_WECHSLER = 40
 
     /** Wie oft ein vierter Anschluss beim Wachsen verworfen wird: wenige Kreuze, wenig Vorgabe. */
     private const val KREUZE_MEIDEN = 0.9
@@ -31,6 +34,7 @@ object GeneratorZwei {
         zufall: Random = Random.Default,
         abbrechen: () -> Unit = {},
         rund: Boolean = false,
+        mitWechslern: Boolean = false,
     ): Spiel {
         require(breite in MIN_SEITE..MAX_SEITE && hoehe in MIN_SEITE..MAX_SEITE)
         while (true) {
@@ -38,21 +42,26 @@ object GeneratorZwei {
             val quellen = zufallsQuellen(breite, hoehe, rund, zufall)
             val wald = Wald(breite, hoehe, quellen, zufall, rund)
             if (!wald.wachsen()) continue
+            val zahlWechsler = if (mitWechslern) (breite * hoehe * ANTEIL_WECHSLER).toInt().coerceAtLeast(1) else 0
+            wald.wechslerSetzen(zahlWechsler)
             val tanks = IntArray(breite * hoehe)
             for (runde in 0 until MAX_RUNDEN) {
                 abbrechen()
                 wald.tanksSetzen(tanks, anzahlTanks(breite * hoehe))
-                val loeser = Loeser(breite, hoehe, wald.zustaende, quellen, tanks, rund)
+                val loeser = Loeser(breite, hoehe, wald.zustaende, quellen, tanks, rund, wald.wechsler)
                 check(loeser.loesen()) { "Ein erzeugtes Rätsel muss lösbar sein" }
                 if (loeser.loesung() != null) {
                     // Umbauen kann die Netze verschieben; zu schiefe Rätsel werden verworfen.
                     if (wald.kleinererAnteil() < MINDESTANTEIL) break
-                    aufTanksStuetzen(wald, tanks, abbrechen)
-                    return verdrehen(breite, hoehe, wald.zustaende, tanks, quellen, zufall, rund)
+                    aufTanksStuetzen(wald, tanks, zahlWechsler, abbrechen)
+                    return verdrehen(breite, hoehe, wald.zustaende, tanks, quellen, zufall, rund, wald.wechsler)
                 }
                 // Manche Stellen an Brücken lassen sich durch Umbauen allein nicht entscheiden:
                 // die betroffenen Brücken werden dann zu gewöhnlichen Kacheln.
-                if (runde % 20 == 19) wald.brueckenAufloesen(loeser)
+                if (runde % 20 == 19) {
+                    wald.brueckenAufloesen(loeser)
+                    wald.wechslerAufloesen(loeser)
+                }
                 wald.umbauen(loeser)
             }
         }
@@ -60,26 +69,39 @@ object GeneratorZwei {
 
     /**
      * Verschiebt einzelne Kanten und behält jede Änderung, nach der ohne Tanks mindestens so viel
-     * offen ist wie vorher und das Rätsel mit Tanks eindeutig bleibt.
+     * offen ist wie vorher und das Rätsel mit Tanks eindeutig bleibt. Mit Wechslern wird gezählt,
+     * was ohne das Wissen um ihren Farbtausch offen bleibt; auch sie werden dabei umgesetzt.
      */
-    private fun aufTanksStuetzen(wald: Wald, tanks: IntArray, abbrechen: () -> Unit) {
+    private fun aufTanksStuetzen(wald: Wald, tanks: IntArray, zahlWechsler: Int, abbrechen: () -> Unit) {
         val felder = tanks.size
         fun offenOhneTanks(): Int {
-            val loeser = Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, rund = wald.rund)
+            val loeser = if (zahlWechsler > 0) {
+                Loeser(
+                    wald.breite, wald.hoehe, wald.zustaende, wald.quellen, tanks, wald.rund,
+                    wald.wechsler, wechslerUnbekannt = true,
+                )
+            } else {
+                Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, rund = wald.rund)
+            }
             loeser.loesen()
             return (0 until felder).count { !loeser.istEindeutig(it) }
         }
         var bestes = offenOhneTanks()
-        var versuche = felder * VERSUCHE_JE_FELD
+        var versuche = felder * if (zahlWechsler > 0) VERSUCHE_JE_FELD_WECHSLER else VERSUCHE_JE_FELD
         while (bestes < felder * ZIEL_OHNE_TANKS && versuche-- > 0) {
             abbrechen()
             val vorher = wald.zustaende.copyOf()
             val tanksVorher = tanks.copyOf()
-            if (!wald.verschieben()) continue
+            val wechslerVorher = wald.wechsler.copyOf()
+            if (zahlWechsler > 0 && wald.zufall.nextInt(4) == 0) {
+                if (!wald.wechslerUmsetzen(zahlWechsler)) continue
+            } else if (!wald.verschieben()) {
+                continue
+            }
             wald.tanksSetzen(tanks, anzahlTanks(felder))
             val offen = offenOhneTanks()
             val behalten = offen >= bestes && wald.kleinererAnteil() >= MINDESTANTEIL &&
-                Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, tanks, wald.rund).let {
+                Loeser(wald.breite, wald.hoehe, wald.zustaende, wald.quellen, tanks, wald.rund, wald.wechsler).let {
                     it.loesen() && it.loesung() != null
                 }
             if (behalten) {
@@ -87,6 +109,7 @@ object GeneratorZwei {
             } else {
                 vorher.copyInto(wald.zustaende)
                 tanksVorher.copyInto(tanks)
+                wechslerVorher.copyInto(wald.wechsler)
             }
         }
     }
@@ -101,6 +124,7 @@ object GeneratorZwei {
         quellen: IntArray,
         zufall: Random,
         rund: Boolean,
+        wechsler: BooleanArray,
     ): Spiel {
         while (true) {
             val zustaende = IntArray(loesung.size) { i ->
@@ -108,8 +132,8 @@ object GeneratorZwei {
                 repeat(zufall.nextInt(4)) { z = drehen(z) }
                 z
             }
-            if (!istGeloest(zustaende, breite, hoehe, quellen, tanks, rund)) {
-                return Spiel(breite, hoehe, loesung.copyOf(), zustaende, zweiFarben = true, tanks = tanks.copyOf(), rundum = rund, startfelder = quellen)
+            if (!istGeloest(zustaende, breite, hoehe, quellen, tanks, rund, wechsler)) {
+                return Spiel(breite, hoehe, loesung.copyOf(), zustaende, zweiFarben = true, tanks = tanks.copyOf(), rundum = rund, startfelder = quellen, wechsler = wechsler.copyOf())
             }
         }
     }
@@ -124,6 +148,37 @@ object GeneratorZwei {
     ) {
         private val anzahl = breite * hoehe
         val zustaende = IntArray(anzahl)
+        val wechsler = BooleanArray(anzahl)
+
+        private fun farben() = netz(zustaende, breite, hoehe, quellen, rund, wechsler)
+
+        /** Ein Wechsler oder eine Brücke: wird beim Umbauen nicht angetastet. */
+        private fun besonders(i: Int) = istBruecke(zustaende[i]) || wechsler[i]
+
+        /** Setzt Wechsler auf Kacheln mit zwei Anschlüssen, bis es [ziel] sind. */
+        fun wechslerSetzen(ziel: Int) {
+            var da = wechsler.count { it }
+            for (i in (0 until anzahl).shuffled(zufall)) {
+                if (da >= ziel) break
+                if (wechsler[i] || besonders(i) || i in quellen || Integer.bitCount(zustaende[i]) != 2) continue
+                wechsler[i] = true
+                da++
+            }
+        }
+
+        /** Versetzt einen Wechsler an eine andere Stelle. */
+        fun wechslerUmsetzen(ziel: Int): Boolean {
+            val alt = (0 until anzahl).filter { wechsler[it] }.randomOrNull(zufall) ?: return false
+            wechsler[alt] = false
+            wechslerSetzen(ziel)
+            return true
+        }
+
+        /** Notausgang wie bei den Brücken: ein unklarer Wechsler wird zur gewöhnlichen Kachel. */
+        fun wechslerAufloesen(loeser: Loeser) {
+            val unklar = (0 until anzahl).filter { wechsler[it] && !loeser.istEindeutig(it) }
+            unklar.randomOrNull(zufall)?.let { wechsler[it] = false }
+        }
 
         /** Legt Brücken und lässt dann zwei Bäume wachsen. False, wenn dabei etwas übrig bleibt. */
         fun wachsen(): Boolean {
@@ -234,7 +289,7 @@ object GeneratorZwei {
 
         /** Anteil der kleineren Farbe an allen Leitungen. */
         fun kleinererAnteil(): Double {
-            val farben = netz(zustaende, breite, hoehe, quellen, rund)
+            val farben = farben()
             val eins = farben.count { it == TUERKIS }
             val zwei = farben.count { it == VIOLETT }
             return minOf(eins, zwei).toDouble() / (eins + zwei)
@@ -247,7 +302,7 @@ object GeneratorZwei {
 
         /** Hält [ziel] Farbtanks auf Endstücken; ihre Farbe folgt dem aktuellen Wald. */
         fun tanksSetzen(tanks: IntArray, ziel: Int) {
-            val farben = netz(zustaende, breite, hoehe, quellen, rund)
+            val farben = farben()
             fun istEnde(i: Int) = !istBruecke(zustaende[i]) && Integer.bitCount(zustaende[i]) == 1 && i !in quellen
             var gesetzt = 0
             for (i in 0 until anzahl) {
@@ -273,20 +328,21 @@ object GeneratorZwei {
          * andere entfernen. Liegen die Enden in verschiedenen Bäumen, führt der Weg über die Quellen.
          */
         fun umbauen(loeser: Loeser) {
-            val unklar = (0 until anzahl).filter { !loeser.istEindeutig(it) && !istBruecke(zustaende[it]) }
+            val unklar = (0 until anzahl).filter { !loeser.istEindeutig(it) && !besonders(it) }
                 .shuffled(zufall)
                 .toMutableList()
-            // Unklare Brücken lassen sich nur über ihre Nachbarn beeinflussen.
+            // Unklare Brücken und Wechsler lassen sich nur über ihre Nachbarn beeinflussen.
             for (i in 0 until anzahl) {
-                if (loeser.istEindeutig(i) || !istBruecke(zustaende[i])) continue
-                unklar.add(nachbar(i, RICHTUNGEN.random(zufall), breite, hoehe, rund))
+                if (loeser.istEindeutig(i) || !besonders(i)) continue
+                // Ein Wechsler kann anders als eine Brücke am Rand liegen.
+                unklar.add(RICHTUNGEN.map { nachbar(i, it, breite, hoehe, rund) }.filter { it >= 0 }.random(zufall))
             }
             val benutzt = BooleanArray(anzahl)
             for (i in unklar) {
-                if (benutzt[i] || istBruecke(zustaende[i])) continue
+                if (benutzt[i] || besonders(i)) continue
                 val richtungen = RICHTUNGEN.filter { r ->
                     val j = nachbar(i, r, breite, hoehe, rund)
-                    j >= 0 && zustaende[i] and r == 0 && !istBruecke(zustaende[j])
+                    j >= 0 && zustaende[i] and r == 0 && !besonders(j)
                 }
                 if (richtungen.isEmpty()) continue
                 val bevorzugt = richtungen.filter { !loeser.istEindeutig(nachbar(i, it, breite, hoehe, rund)) }
@@ -320,7 +376,7 @@ object GeneratorZwei {
             val r = RICHTUNGEN[zufall.nextInt(4)]
             val j = nachbar(i, r, breite, hoehe, rund)
             if (j < 0 || zustaende[i] and r != 0) return false
-            if (istBruecke(zustaende[i]) || istBruecke(zustaende[j])) return false
+            if (besonders(i) || besonders(j)) return false
             if (Integer.bitCount(zustaende[i]) == 3 || Integer.bitCount(zustaende[j]) == 3) return false
             val kanten = weg(i * 2, j * 2).filter { (knoten, richtung) -> darfWeg(knoten / 2, richtung) }
             if (kanten.isEmpty()) return false
@@ -337,7 +393,7 @@ object GeneratorZwei {
         /** Kanten an Brücken gehören fest dazu; eine Quelle behält mindestens einen Anschluss. */
         private fun darfWeg(a: Int, r: Int): Boolean {
             val b = nachbar(a, r, breite, hoehe, rund)
-            return intArrayOf(a, b).none { istBruecke(zustaende[it]) || (it in quellen && Integer.bitCount(zustaende[it]) == 1) }
+            return intArrayOf(a, b).none { besonders(it) || (it in quellen && Integer.bitCount(zustaende[it]) == 1) }
         }
 
         /** Die Kanten (Leitung, Richtung) zwischen zwei Leitungen; die Quellen gelten als verbunden. */
@@ -353,11 +409,15 @@ object GeneratorZwei {
             while (kopf < ende && zurueck[von] < 0) {
                 val k = schlange[kopf++]
                 val i = k / 2
-                val arme = kanalArme(zustaende[i], k % 2)
+                val arme = kanalArme(zustaende[i], k % 2, wechsler[i])
+                if (wechsler[i] && zurueck[k xor 1] < 0) {
+                    zurueck[k xor 1] = k
+                    schlange[ende++] = k xor 1
+                }
                 for (r in RICHTUNGEN) {
                     if (arme and r == 0) continue
                     val j = nachbar(i, r, breite, hoehe, rund)
-                    val g = j * 2 + kanalVon(zustaende[j], gegenueber(r))
+                    val g = j * 2 + kanalVon(zustaende[j], gegenueber(r), wechsler[j])
                     if (zurueck[g] < 0) {
                         zurueck[g] = k
                         richtung[g] = gegenueber(r)
