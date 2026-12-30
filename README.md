@@ -12,7 +12,7 @@ drehen, bis alle mit der Quelle in der Mitte verbunden sind. Keine offenen Ansch
 | Fixieren / lösen, nur kurz | „Fixieren“ gedrückt halten und dabei Kacheln antippen |
 | Verschieben | ziehen |
 | Zoomen | mit zwei Fingern |
-| Tipp | springt zu versorgten, aber falsch gedrehten Feldern (rot, die Gewinnanzeige zählt mit), sonst zu offenen Stellen (weiß) |
+| Tipp | springt zuerst zu falsch fixierten Feldern, dann zu versorgten, aber falsch gedrehten (beides rot, die Gewinnanzeige zählt mit), sonst zu offenen Stellen (weiß) |
 
 Oben rechts öffnet „Neues Spiel“ die Auswahl: Modus, Größe, der Schalter „Rundum“ (gilt für beide Modi), „Starten“; dort stehen auch
 „Lösung zeigen“ und, falls im anderen Modus noch ein Rätsel läuft, „Weiterspielen“.
@@ -33,6 +33,9 @@ wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 - **Brücke:** zwei getrennte Leitungen in einer Kachel, als Kreuzung (Drehen ändert nichts) oder als
   Doppelbogen (zwei Stellungen).
 - **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
+- **Mischer** (Schalter unter „Neues Spiel“, ab 5×5): Kachel mit goldenem Ring und Pfeil. Kommt an den
+  beiden Eingängen einmal Türkis und einmal Violett an, fließt am Pfeil Gold in ein eigenes Netz.
+  Ein Farbwechsler lässt Gold unverändert.
 - **Farbwechsler** (Schalter unter „Neues Spiel“): Rohrstück mit zweifarbiger Raute. Hinter ihm fließt die
   andere Farbe, in beide Richtungen; zwei hintereinander heben sich auf.
 

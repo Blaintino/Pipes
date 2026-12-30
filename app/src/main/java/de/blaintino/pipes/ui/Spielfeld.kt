@@ -50,6 +50,10 @@ import de.blaintino.pipes.logik.BRUECKE_GERADE
 import de.blaintino.pipes.logik.TUERKIS
 import de.blaintino.pipes.logik.VIOLETT
 import de.blaintino.pipes.logik.istBruecke
+import de.blaintino.pipes.logik.GOLD
+import de.blaintino.pipes.logik.WECHSLER
+import de.blaintino.pipes.logik.ausgang
+import de.blaintino.pipes.logik.istMischer
 import de.blaintino.pipes.logik.kanalArme
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -227,6 +231,7 @@ private fun rohrfarbe(farbe: Int): Color = when (farbe) {
     0 -> Farben.rohrGetrennt
     TUERKIS -> Farben.rohrVerbunden
     VIOLETT -> Farben.rohrViolett
+    GOLD -> Farben.rohrGold
     else -> Farben.rohrKonflikt
 }
 
@@ -239,8 +244,12 @@ private fun DrawScope.zeichneKachel(spiel: Spiel, i: Int, mitte: Offset, seite: 
         zeichneBruecke(spiel, i, zustand, mitte, halb, dicke)
         return
     }
-    if (spiel.istWechsler(i)) {
+    if (spiel.art(i) == WECHSLER) {
         zeichneWechsler(spiel, i, zustand, mitte, halb, dicke)
+        return
+    }
+    if (istMischer(spiel.art(i))) {
+        zeichneMischer(spiel, i, zustand, mitte, halb, dicke)
         return
     }
     val farbe = rohrfarbe(spiel.farbe(i, 0))
@@ -284,7 +293,7 @@ private fun DrawScope.arme(mitte: Offset, maske: Int, halb: Float, farbe: Color,
  * Violett. Die Raute steht immer da, auch wenn noch kein Wasser ankommt.
  */
 private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
-    for (seite in 0..1) arme(mitte, kanalArme(zustand, seite, true), halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
+    for (seite in 0..1) arme(mitte, kanalArme(zustand, seite, WECHSLER), halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
     val weite = halb * 0.56f
     val oben = mitte - Offset(0f, weite)
     val unten = mitte + Offset(0f, weite)
@@ -305,6 +314,35 @@ private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte:
         close()
     }
     drawPath(rand, Color.White, style = Stroke(halb * 0.1f, join = StrokeJoin.Round))
+}
+
+/**
+ * Mischer: die zwei Eingänge in ihrer Farbe, in der Mitte ein goldener Ring, und am Ausgang eine
+ * goldene Pfeilspitze nach außen. Ring und Pfeil stehen immer da.
+ */
+private fun DrawScope.zeichneMischer(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
+    val art = spiel.art(i)
+    for (kanal in 0..2) arme(mitte, kanalArme(zustand, kanal, art), halb, rohrfarbe(spiel.farbe(i, kanal)), dicke)
+
+    // Einheitsvektor zum Ausgang und quer dazu.
+    val (vx, vy) = when (ausgang(zustand, art)) {
+        NORD -> 0f to -1f
+        OST -> 1f to 0f
+        SUED -> 0f to 1f
+        else -> -1f to 0f
+    }
+    fun punkt(vor: Float, quer: Float) = mitte + Offset((vx * vor - vy * quer) * halb, (vy * vor + vx * quer) * halb)
+
+    drawCircle(Farben.kachel, halb * 0.42f, mitte)
+    drawCircle(Farben.rohrGold, halb * 0.42f, mitte, style = Stroke(halb * 0.2f))
+    val pfeil = Path().apply {
+        punkt(0.98f, 0f).let { moveTo(it.x, it.y) }
+        punkt(0.42f, 0.42f).let { lineTo(it.x, it.y) }
+        punkt(0.42f, -0.42f).let { lineTo(it.x, it.y) }
+        close()
+    }
+    drawPath(pfeil, Farben.rohrGold)
+    drawPath(pfeil, Color.White, style = Stroke(halb * 0.08f, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.zeichneBruecke(

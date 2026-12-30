@@ -15,27 +15,29 @@ class Loeser(
     private val quellen: IntArray = intArrayOf(mitte(breite, hoehe)),
     tanks: IntArray? = null,
     private val rund: Boolean = false,
-    /** Felder mit Farbwechsler. */
-    private val wechsler: BooleanArray? = null,
+    /** Art je Feld: [NORMAL], [WECHSLER] oder ein Mischer. */
+    art: IntArray? = null,
     /** Nur zum Messen: Die Wechsler verbinden, sagen aber nichts über die Farbe dahinter. */
     wechslerUnbekannt: Boolean = false,
 ) {
     private val anzahl = breite * hoehe
+    private val art = art?.copyOf() ?: IntArray(breite * hoehe)
+    private val mischer = (0 until breite * hoehe).filter { istMischer(this.art[it]) }.toIntArray()
 
     // Bit z gesetzt = Zustand z ist für das Feld noch möglich.
     private val moeglich = IntArray(anzahl)
 
-    // Union-Find über alle Leitungen (Feld * 2 + Kanal).
-    private val eltern = IntArray(anzahl * 2) { it }
-    private val groesse = IntArray(anzahl * 2) { 1 }
-    // Zweites Union-Find nur für Farben: je Leitung, ob sie gleich oder anders als ihre Wurzel
-    // gefärbt ist. Der letzte Knoten steht für "Türkis".
-    private val farbEltern = IntArray(anzahl * 2 + 1) { it }
-    private val farbAnders = IntArray(anzahl * 2 + 1)
-    private val farbGroesse = IntArray(anzahl * 2 + 1) { 1 }
-    private val tuerkis = anzahl * 2
-    private val hatQuelle = BooleanArray(anzahl * 2)
-    private val leitungen = kacheln.sumOf { kanalzahl(it) }
+    // Union-Find über alle Leitungen.
+    private val eltern = IntArray(anzahl * KANAELE) { it }
+    private val groesse = IntArray(anzahl * KANAELE) { 1 }
+    // Zweites Union-Find nur für Farben: je Leitung, ob ihre Farbe die ihrer Wurzel ist oder die
+    // getauschte (Türkis ↔ Violett, Gold bleibt). Die Wurzel führt die noch möglichen Farben.
+    private val farbEltern = IntArray(anzahl * KANAELE) { it }
+    private val farbAnders = IntArray(anzahl * KANAELE)
+    private val farbGroesse = IntArray(anzahl * KANAELE) { 1 }
+    private val moeglicheFarben = IntArray(anzahl * KANAELE) { if (mischer.isEmpty()) KONTAKT else KONTAKT or GOLD }
+    private val hatQuelle = BooleanArray(anzahl * KANAELE)
+    private val leitungen = kacheln.indices.sumOf { kanalzahl(kacheln[it], this.art[it]) }
 
     // Schon als sicher verbucht: Bit 1 = Kante nach Osten, Bit 2 = nach Süden.
     private val verbucht = IntArray(anzahl)
@@ -47,17 +49,24 @@ class Loeser(
 
     init {
         quellen.forEachIndexed { nummer, q ->
-            faerbe(tuerkis, q * 2, nummer)
-            hatQuelle[q * 2] = true
+            beschraenke(q * KANAELE, 1 shl nummer)
+            hatQuelle[q * KANAELE] = true
         }
-        tanks?.forEachIndexed { i, f -> if (f != 0) faerbe(tuerkis, i * 2, f - 1) }
-        wechsler?.forEachIndexed { i, ja ->
-            if (ja) {
-                // Beide Seiten hängen von Anfang an zusammen, in verschiedenen Farben.
-                eltern[i * 2 + 1] = i * 2
-                groesse[i * 2] = 2
-                if (!wechslerUnbekannt) faerbe(i * 2, i * 2 + 1, 1)
+        tanks?.forEachIndexed { i, f -> if (f != 0) beschraenke(i * KANAELE, f) }
+        for (i in 0 until anzahl) {
+            if (this.art[i] == WECHSLER) {
+                // Beide Seiten hängen von Anfang an zusammen, in getauschten Farben.
+                eltern[i * KANAELE + 1] = i * KANAELE
+                groesse[i * KANAELE] = 2
+                if (!wechslerUnbekannt) faerbe(i * KANAELE, i * KANAELE + 1, 1)
             }
+        }
+        for (i in mischer) {
+            beschraenke(i * KANAELE, GOLD)
+            hatQuelle[i * KANAELE] = true
+            // Die Eingänge: einmal Türkis, einmal Violett.
+            beschraenke(i * KANAELE + 1, KONTAKT)
+            faerbe(i * KANAELE + 1, i * KANAELE + 2, 1)
         }
         for (i in 0 until anzahl) {
             var z = kacheln[i]
@@ -129,24 +138,24 @@ class Loeser(
         }
     }
 
-    /** Die Leitung hinter dem Anschluss [r] oder -1, solange eine Brücke noch unentschieden ist. */
+    /** Die Leitung hinter dem Anschluss [r] oder -1, solange sie noch nicht feststeht. */
     private fun knoten(i: Int, r: Int): Int {
         val menge = moeglich[i]
-        if (wechsler != null && wechsler[i]) {
-            // Welche Seite hinter r liegt, steht erst fest, wenn alle Stellungen mit r darin übereinstimmen.
-            var seiten = 0
+        if (art[i] != NORMAL) {
+            // Welche Leitung hinter r liegt, steht erst fest, wenn alle Stellungen mit r darin übereinstimmen.
+            var kanaele = 0
             var rest = menge and MIT[r]
             while (rest != 0) {
-                seiten = seiten or (1 shl kanalVon(Integer.numberOfTrailingZeros(rest), r, true))
+                kanaele = kanaele or (1 shl kanalVon(Integer.numberOfTrailingZeros(rest), r, art[i]))
                 rest = rest and (rest - 1)
             }
-            return if (Integer.bitCount(seiten) == 1) i * 2 + Integer.numberOfTrailingZeros(seiten) else -1
+            return if (Integer.bitCount(kanaele) == 1) i * KANAELE + Integer.numberOfTrailingZeros(kanaele) else -1
         }
         if (menge and BOEGEN == 0) {
-            return if (menge and (1 shl BRUECKE_GERADE) != 0) i * 2 + kanalVon(BRUECKE_GERADE, r) else i * 2
+            return i * KANAELE + if (menge and (1 shl BRUECKE_GERADE) != 0) kanalVon(BRUECKE_GERADE, r) else 0
         }
         if (Integer.bitCount(menge) != 1) return -1
-        return i * 2 + kanalVon(Integer.numberOfTrailingZeros(menge), r)
+        return i * KANAELE + kanalVon(Integer.numberOfTrailingZeros(menge), r)
     }
 
     private fun verbinde(i: Int, j: Int, r: Int) {
@@ -177,7 +186,7 @@ class Loeser(
         return k
     }
 
-    /** 1, wenn [i] anders gefärbt ist als seine Wurzel. */
+    /** 1, wenn [i] die getauschte Farbe seiner Wurzel hat. */
     private fun anders(i: Int): Int {
         var k = i
         var d = 0
@@ -188,22 +197,41 @@ class Loeser(
         return d
     }
 
-    /** Die beiden Leitungen haben nach allem Bekannten verschiedene Farben. */
-    private fun farbkonflikt(a: Int, b: Int): Boolean = farbWurzel(a) == farbWurzel(b) && anders(a) != anders(b)
+    /** Eine Farbmenge, bei [d] = 1 mit Türkis und Violett vertauscht. */
+    private fun getauschteMenge(menge: Int, d: Int): Int =
+        if (d == 0) menge else (menge and GOLD) or ((menge and TUERKIS) shl 1) or ((menge and VIOLETT) shr 1)
 
-    /** Merkt, dass [a] und [b] gleich ([unterschied] 0) oder verschieden (1) gefärbt sind. */
+    private fun beschraenke(i: Int, farben: Int) {
+        val x = farbWurzel(i)
+        moeglicheFarben[x] = moeglicheFarben[x] and getauschteMenge(farben, anders(i))
+        if (moeglicheFarben[x] == 0) widerspruch = true
+    }
+
+    /** Die beiden Leitungen können nach allem Bekannten nicht dieselbe Farbe haben. */
+    private fun farbkonflikt(a: Int, b: Int): Boolean {
+        val x = farbWurzel(a)
+        val y = farbWurzel(b)
+        val d = anders(a) xor anders(b)
+        // In derselben Gruppe und getauscht: gleich sind sie dann nur, wenn beide golden sind.
+        if (x == y) return d != 0 && moeglicheFarben[x] and GOLD == 0
+        return moeglicheFarben[x] and getauschteMenge(moeglicheFarben[y], d) == 0
+    }
+
+    /** Merkt, dass [a] und [b] gleich ([unterschied] 0) oder getauscht (1) gefärbt sind. */
     private fun faerbe(a: Int, b: Int, unterschied: Int) {
         var x = farbWurzel(a)
         var y = farbWurzel(b)
         val d = anders(a) xor anders(b) xor unterschied
         if (x == y) {
-            if (d != 0) widerspruch = true
-            return
+            if (d != 0) moeglicheFarben[x] = moeglicheFarben[x] and GOLD
+        } else {
+            if (farbGroesse[x] < farbGroesse[y]) x = y.also { y = x }
+            farbEltern[y] = x
+            farbAnders[y] = d
+            farbGroesse[x] += farbGroesse[y]
+            moeglicheFarben[x] = moeglicheFarben[x] and getauschteMenge(moeglicheFarben[y], d)
         }
-        if (farbGroesse[x] < farbGroesse[y]) x = y.also { y = x }
-        farbEltern[y] = x
-        farbAnders[y] = d
-        farbGroesse[x] += farbGroesse[y]
+        if (moeglicheFarben[x] == 0) widerspruch = true
     }
 
     private fun wurzel(i: Int): Int {
@@ -215,15 +243,53 @@ class Loeser(
         return k
     }
 
+    /** Würde die sichere Kante zwischen diesen Leitungen gegen eine Regel verstoßen? */
+    private fun unvereinbar(von: Int, nach: Int): Boolean {
+        val a = wurzel(von)
+        val b = wurzel(nach)
+        return a == b || (hatQuelle[a] && hatQuelle[b]) || farbkonflikt(von, nach)
+    }
+
+    /** Streicht Stellungen eines Mischers, bei denen eine sichere Kante am falschen Anschluss läge. */
+    private fun pruefeMischer() {
+        for (i in mischer) {
+            if (istEindeutig(i) || widerspruch) continue
+            var rest = moeglich[i]
+            while (rest != 0) {
+                val z = Integer.numberOfTrailingZeros(rest)
+                rest = rest and (rest - 1)
+                val passtNicht = RICHTUNGEN.any { r ->
+                    // Nur Kanten, die in jeder Stellung da sind, liegen sicher.
+                    if (z and r == 0 || moeglich[i] and MIT[r].inv() != 0) return@any false
+                    val j = nachbar(i, r, breite, hoehe, rund)
+                    if (j < 0 || verbucht[if (r == OST || r == SUED) i else j] and (if (r == OST || r == WEST) 1 else 2) != 0) {
+                        return@any false
+                    }
+                    val nach = knoten(j, gegenueber(r))
+                    nach >= 0 && unvereinbar(i * KANAELE + kanalVon(z, r, art[i]), nach)
+                }
+                if (passtNicht) einschraenken(i, (1 shl z).inv())
+            }
+        }
+    }
+
     /** Verbietet Ringe und Farbkontakt und erzwingt den letzten Ausgang einer Teilgruppe. */
     private fun pruefeZusammenhang() {
-        val ausgaenge = IntArray(anzahl * 2)
-        val ausgangFeld = IntArray(anzahl * 2)
-        val ausgangRichtung = IntArray(anzahl * 2)
+        pruefeMischer()
+        if (laenge > 0 || widerspruch) return
+        val ausgaenge = IntArray(anzahl * KANAELE)
+        val ausgangFeld = IntArray(anzahl * KANAELE)
+        val ausgangRichtung = IntArray(anzahl * KANAELE)
         fun merke(wurzel: Int, feld: Int, r: Int) {
             ausgaenge[wurzel]++
             ausgangFeld[wurzel] = feld
             ausgangRichtung[wurzel] = r
+        }
+        // Beim Wechsler ist das Netz auch dann bekannt, wenn die Seite noch offen ist.
+        fun netzVon(knoten: Int, feld: Int) = when {
+            knoten >= 0 -> wurzel(knoten)
+            art[feld] == WECHSLER -> wurzel(feld * KANAELE)
+            else -> -1
         }
         for (i in 0 until anzahl) {
             for (r in intArrayOf(OST, SUED)) {
@@ -233,9 +299,8 @@ class Loeser(
                 if (sicher && verbucht[i] and (if (r == OST) 1 else 2) != 0) continue
                 val von = knoten(i, r)
                 val nach = knoten(j, gegenueber(r))
-                // Beim Wechsler ist das Netz auch dann bekannt, wenn die Seite noch offen ist.
-                val a = if (von >= 0) wurzel(von) else if (wechsler != null && wechsler[i]) wurzel(i * 2) else -1
-                val b = if (nach >= 0) wurzel(nach) else if (wechsler != null && wechsler[j]) wurzel(j * 2) else -1
+                val a = netzVon(von, i)
+                val b = netzVon(nach, j)
                 if (!sicher && a >= 0 && b >= 0 &&
                     (a == b || (hatQuelle[a] && hatQuelle[b]) || (von >= 0 && nach >= 0 && farbkonflikt(von, nach)))
                 ) {
@@ -249,11 +314,20 @@ class Loeser(
         }
         // Haben sich eben Kanten erledigt, sind die Zählungen erst im nächsten Durchgang gültig.
         if (laenge > 0 || widerspruch) return
+        // An einem unentschiedenen Mischer ist offen, welcher Ausgang zu welcher Leitung gehört.
+        val unklar = BooleanArray(anzahl * KANAELE)
+        for (i in mischer) {
+            if (!istEindeutig(i)) for (k in 0 until KANAELE) unklar[wurzel(i * KANAELE + k)] = true
+        }
         for (i in 0 until anzahl) {
-            for (k in 0..1) {
-                val w = i * 2 + k
-                if (k == 1 && moeglich[i] and BRUECKEN == 0 && (wechsler == null || !wechsler[i])) continue
-                if (wurzel(w) != w || !brauchtAusgang(w)) continue
+            val kanaele = when {
+                art[i] != NORMAL -> kanalzahl(0, art[i])
+                moeglich[i] and BRUECKEN != 0 -> 2
+                else -> 1
+            }
+            for (k in 0 until kanaele) {
+                val w = i * KANAELE + k
+                if (wurzel(w) != w || !brauchtAusgang(w) || unklar[w]) continue
                 // Die zweite Leitung einer noch offenen Brücke ist bloß ein Platzhalter.
                 if (groesse[w] == 1 && moeglich[i] and BOEGEN != 0 && !istEindeutig(i)) continue
                 when (ausgaenge[w]) {
