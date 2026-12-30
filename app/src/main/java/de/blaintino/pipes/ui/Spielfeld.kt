@@ -300,64 +300,93 @@ private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte:
     val anschluesse = IntArray(2) { kanalArme(zustand, it, WECHSLER) }
     for (seite in 0..1) arme(mitte, anschluesse[seite], halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
 
-    val weite = halb * 0.56f
-    fun ecke(richtung: Int) = mitte + when (richtung) {
-        NORD -> Offset(0f, -weite)
-        OST -> Offset(weite, 0f)
-        SUED -> Offset(0f, weite)
-        else -> Offset(-weite, 0f)
-    }
-    fun zwischen(a: Int, b: Int) = (ecke(a) + ecke(b)) / 2f
-    fun vieleck(punkte: List<Offset>) = Path().apply {
-        moveTo(punkte[0].x, punkte[0].y)
-        for (k in 1 until punkte.size) lineTo(punkte[k].x, punkte[k].y)
-        close()
-    }
-
+    val raute = Raute(mitte, halb)
     // Die Seite, die ohne Wasser türkis ist: beim Bogen dreht sie sich mit dem Feld mit.
     val erste = if (drehen(anschluesse[1]) == anschluesse[0]) 1 else 0
     for (seite in 0..1) {
         val hier = anschluesse[seite]
         val dort = anschluesse[1 - seite]
         val haelfte = if (dort == gegenueber(hier)) {
-            vieleck(listOf(ecke(drehen(hier)), ecke(hier), ecke(gegenueber(drehen(hier)))))
+            vieleck(listOf(raute.ecke(drehen(hier)), raute.ecke(hier), raute.ecke(gegenueber(drehen(hier)))))
         } else {
-            vieleck(listOf(zwischen(hier, dort), ecke(hier), ecke(gegenueber(dort)), zwischen(gegenueber(hier), gegenueber(dort))))
+            vieleck(listOf(
+                raute.zwischen(hier, dort),
+                raute.ecke(hier),
+                raute.ecke(gegenueber(dort)),
+                raute.zwischen(gegenueber(hier), gegenueber(dort))))
         }
         val farbe = spiel.farbe(i, seite)
         drawPath(haelfte, rohrfarbe(if (farbe != 0) farbe else if (seite == erste) TUERKIS else VIOLETT))
     }
-    val rand = vieleck(RICHTUNGEN.map(::ecke))
-    drawPath(rand, Color.White, style = Stroke(halb * 0.1f, join = StrokeJoin.Round))
+    rautenrand(raute, halb)
 }
 
 /**
- * Mischer: die zwei Eingänge in ihrer Farbe, in der Mitte ein goldener Ring, und am Ausgang eine
- * goldene Pfeilspitze nach außen. Ring und Pfeil stehen immer da.
+ * Mischer: eine Raute wie beim Wechsler. An der Spitze zum Ausgang sitzt ein kleines goldenes
+ * Viereck; den Rest teilen sich die Eingänge, jeder zu seinem Anschluss hin. Ohne Wasser bleiben
+ * sie hell, denn welcher Türkis und welcher Violett bekommt, ist gleich.
  */
 private fun DrawScope.zeichneMischer(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
     val art = spiel.art(i)
     for (kanal in 0..2) arme(mitte, kanalArme(zustand, kanal, art), halb, rohrfarbe(spiel.farbe(i, kanal)), dicke)
 
-    // Einheitsvektor zum Ausgang und quer dazu.
-    val (vx, vy) = when (ausgang(zustand, art)) {
-        NORD -> 0f to -1f
-        OST -> 1f to 0f
-        SUED -> 0f to 1f
-        else -> -1f to 0f
+    val raute = Raute(mitte, halb)
+    val aus = ausgang(zustand, art)
+    val luecke = 15 and zustand.inv()
+    val trennung = Stroke(halb * 0.08f)
+    fun feld(flaeche: Path, farbe: Color) {
+        drawPath(flaeche, farbe)
+        drawPath(flaeche, Farben.hintergrund, style = trennung)
     }
-    fun punkt(vor: Float, quer: Float) = mitte + Offset((vx * vor - vy * quer) * halb, (vy * vor + vx * quer) * halb)
+    for (kanal in 1..2) {
+        val hier = kanalArme(zustand, kanal, art)
+        val dort = kanalArme(zustand, 3 - kanal, art)
+        val flaeche = when {
+            // Eingänge gegenüber: der Rest wird in der Mitte geteilt.
+            dort == gegenueber(hier) ->
+                vieleck(listOf(mitte, raute.zwischen(aus, hier), raute.ecke(hier), raute.ecke(luecke)))
+            // Übereck: Der Eingang gegenüber dem Ausgang bekommt auch das Viertel ohne Rohr.
+            hier == gegenueber(aus) -> vieleck(listOf(
+                mitte,
+                raute.zwischen(hier, dort),
+                raute.ecke(hier),
+                raute.ecke(luecke),
+                raute.zwischen(luecke, aus)))
+            else -> vieleck(listOf(mitte, raute.zwischen(hier, aus), raute.ecke(hier), raute.zwischen(hier, dort)))
+        }
+        val farbe = spiel.farbe(i, kanal)
+        feld(flaeche, if (farbe != 0) rohrfarbe(farbe) else Farben.schriftLeise)
+    }
+    feld(
+        vieleck(listOf(mitte, raute.zwischen(aus, drehen(aus)), raute.ecke(aus), raute.zwischen(aus, gegenueber(drehen(aus))))),
+        Farben.rohrGold,
+    )
+    rautenrand(raute, halb)
+}
 
-    drawCircle(Farben.kachel, halb * 0.42f, mitte)
-    drawCircle(Farben.rohrGold, halb * 0.42f, mitte, style = Stroke(halb * 0.2f))
-    val pfeil = Path().apply {
-        punkt(0.98f, 0f).let { moveTo(it.x, it.y) }
-        punkt(0.42f, 0.42f).let { lineTo(it.x, it.y) }
-        punkt(0.42f, -0.42f).let { lineTo(it.x, it.y) }
-        close()
+/** Die Ecken der Raute in der Kachelmitte, nach Himmelsrichtungen benannt. */
+private class Raute(val mitte: Offset, halb: Float) {
+    private val weite = halb * 0.6f
+
+    fun ecke(richtung: Int): Offset = mitte + when (richtung) {
+        NORD -> Offset(0f, -weite)
+        OST -> Offset(weite, 0f)
+        SUED -> Offset(0f, weite)
+        else -> Offset(-weite, 0f)
     }
-    drawPath(pfeil, Farben.rohrGold)
-    drawPath(pfeil, Color.White, style = Stroke(halb * 0.08f, join = StrokeJoin.Round))
+
+    /** Die Mitte der Kante zwischen zwei benachbarten Ecken. */
+    fun zwischen(a: Int, b: Int): Offset = (ecke(a) + ecke(b)) / 2f
+}
+
+private fun vieleck(punkte: List<Offset>): Path = Path().apply {
+    punkte.forEachIndexed { k, punkt -> if (k == 0) moveTo(punkt.x, punkt.y) else lineTo(punkt.x, punkt.y) }
+    close()
+}
+
+private fun DrawScope.rautenrand(raute: Raute, halb: Float) {
+    val rand = vieleck(listOf(raute.ecke(NORD), raute.ecke(OST), raute.ecke(SUED), raute.ecke(WEST)))
+    drawPath(rand, Color.White, style = Stroke(halb * 0.1f, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.zeichneBruecke(
