@@ -87,7 +87,7 @@ private fun ColumnScope.Inhalt() {
             "liegt. Fixierte Felder sind braun hinterlegt und drehen sich nicht.",
     )
     Punkt("Ansicht", "Ziehen verschiebt, zwei Finger zoomen.")
-    Punkt("Neues Spiel", "Modus, Größe und „Rundum“ wählen. Dort steht auch „Lösung zeigen“.")
+    Punkt("Neues Spiel", "Modus, Größe und „Rundum“ wählen. Dort stehen auch „Lösung zeigen“ und „Neustart“, das dasselbe Rätsel von vorn beginnt.")
 
     Abschnitt("Tipp")
     Absatz(

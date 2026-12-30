@@ -15,7 +15,7 @@ drehen, bis alle mit der Quelle in der Mitte verbunden sind. Keine offenen Ansch
 | Tipp | springt zuerst zu falsch fixierten Feldern, dann zu versorgten, aber falsch gedrehten (beides rot, die Gewinnanzeige zählt mit), sonst zu offenen Stellen (weiß) |
 
 Oben rechts öffnet „Neues Spiel“ die Auswahl: Modus, Größe, der Schalter „Rundum“ (gilt für beide Modi), „Starten“; dort stehen auch
-„Lösung zeigen“ und, falls im anderen Modus noch ein Rätsel läuft, „Weiterspielen“.
+„Lösung zeigen“, „Neustart“ (dasselbe Rätsel von vorn; Zeit und Tipps zählen weiter) und, falls im anderen Modus noch ein Rätsel läuft, „Weiterspielen“.
 
 Größen: 5×5, 9×9, 15×15, 25×25 oder „Eigene“ (3 bis 50 je Richtung). Jedes Rätsel hat genau eine Lösung
 und ist ohne Raten lösbar. Der Spielstand bleibt beim Drehen des Geräts und beim Schließen erhalten.

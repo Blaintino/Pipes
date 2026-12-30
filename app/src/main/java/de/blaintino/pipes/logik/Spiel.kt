@@ -1,5 +1,7 @@
 package de.blaintino.pipes.logik
 
+import kotlin.random.Random
+
 /** Ein Spielstand. Unveränderlich: jede Aktion liefert einen neuen. */
 class Spiel(
     val breite: Int,
@@ -23,6 +25,8 @@ class Spiel(
     private val gezeigt: Set<Int> = emptySet(),
     /** Art je Feld: [NORMAL], [WECHSLER] oder ein Mischer. */
     private val art: IntArray = IntArray(breite * hoehe),
+    /** Stellungen beim Start; null bei Spielständen, die sie noch nicht gespeichert haben. */
+    private val start: IntArray? = zustaende.copyOf(),
 ) {
     val hatWechsler: Boolean get() = art.any { it == WECHSLER }
     val hatMischer: Boolean get() = art.any { istMischer(it) }
@@ -134,6 +138,33 @@ class Spiel(
     fun aufgeloest(): Spiel =
         if (geloest) this else kopie(zustaende = loesung.copyOf(), fest = BooleanArray(anzahl), aufgedeckt = true)
 
+    /**
+     * Dasselbe Rätsel von vorn: Startstellungen, nichts fixiert, keine Züge. Zeit und Tipps laufen
+     * weiter, sonst ließe sich mit dem Wissen aus Tipps eine saubere Zeit spielen. Ein gelöstes
+     * oder aufgedecktes Rätsel beginnt ganz bei null.
+     */
+    fun neugestartet(zufall: Random = Random.Default): Spiel {
+        val stellungen = start?.copyOf() ?: neuVerdreht(zufall)
+        return Spiel(
+            breite, hoehe, loesung, stellungen,
+            zeit = if (geloest) 0 else zeit,
+            zweiFarben = zweiFarben, tanks = tanks, rundum = rundum, startfelder = startfelder,
+            gezeigt = if (geloest) emptySet() else gezeigt, art = art,
+        )
+    }
+
+    /** Ersatz für unbekannte Startstellungen: neu würfeln, aber nicht gleich gelöst. */
+    private fun neuVerdreht(zufall: Random): IntArray {
+        while (true) {
+            val neu = IntArray(anzahl) { i ->
+                var z = loesung[i]
+                repeat(zufall.nextInt(4)) { z = drehen(z) }
+                z
+            }
+            if (!istGeloest(neu, breite, hoehe, startfelder, tanks, rundum, art)) return neu
+        }
+    }
+
     /** Schreibt Spielzeit gut; ein gelöstes Rätsel bleibt stehen. */
     fun mitZeit(dazu: Long): Spiel = if (geloest || dazu <= 0) this else kopie(zeit = zeit + dazu)
 
@@ -144,7 +175,7 @@ class Spiel(
         zeit: Long = this.zeit,
         aufgedeckt: Boolean = this.aufgedeckt,
         gezeigt: Set<Int> = this.gezeigt,
-    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder, gezeigt, art)
+    ) = Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, aufgedeckt, zweiFarben, tanks, rundum, startfelder, gezeigt, art, start)
 
     fun speichern(): String = listOfNotNull(
         breite,
@@ -157,6 +188,8 @@ class Spiel(
         if (aufgedeckt) "1" else "0",
         // Ein neunter Teil kennzeichnet "Zwei Farben".
         if (zweiFarben) tanks.ziffern() else null,
+        // Startstellungen für "Neustart".
+        start?.let { START + it.ziffern() },
         // Von Tipps gezeigte Felder.
         if (gezeigt.isNotEmpty()) TIPPS + gezeigt.joinToString(",") else null,
         if (hatWechsler) WECHSLER_KENNUNG + (0 until anzahl).filter { art[it] == WECHSLER }.joinToString(",") else null,
@@ -171,12 +204,13 @@ class Spiel(
         private const val RUNDUM = "R"
         private const val QUELLEN = "Q"
         private const val TIPPS = "T"
+        private const val START = "S"
         private const val WECHSLER_KENNUNG = "W"
         private const val MISCHER_KENNUNG = "M"
 
         /** Liest einen gespeicherten Stand; null, wenn er unbrauchbar ist. */
         fun laden(text: String): Spiel? {
-            // Hinter den festen Teilen folgen Zusätze mit Kennbuchstaben, der Reihe nach T, W, M, Q, R.
+            // Hinter den festen Teilen folgen Zusätze mit Kennbuchstaben, der Reihe nach S, T, W, M, Q, R.
             val teile = text.split(";").toMutableList()
             fun zusatz(kennung: String): String? =
                 if (teile.last().startsWith(kennung)) teile.removeAt(teile.lastIndex).removePrefix(kennung) else null
@@ -185,6 +219,7 @@ class Spiel(
             val mischerText = zusatz(MISCHER_KENNUNG)
             val wechslerText = zusatz(WECHSLER_KENNUNG)
             val tippText = zusatz(TIPPS)
+            val startText = zusatz(START)
             // Version 1.0.2 speicherte ohne Zeit und "aufgedeckt" (6 Teile).
             if (teile.size != 6 && teile.size !in 8..9 || rundum && teile.size == 6) return null
             if ((quellenText != null || wechslerText != null || mischerText != null) && teile.size != 9) return null
@@ -202,7 +237,7 @@ class Spiel(
             if (teile.size == 6) {
                 // Ohne bekannte Zeit gibt es zu einem schon gelösten Rätsel keine Gewinnanzeige.
                 val geloest = istGeloest(zustaende, breite, hoehe)
-                return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, aufgedeckt = geloest)
+                return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, aufgedeckt = geloest, start = null)
             }
             fun felder(text: String?): List<Int>? =
                 if (text == null) emptyList() else text.split(",").map { feld ->
@@ -212,6 +247,7 @@ class Spiel(
             val art = IntArray(anzahl)
             for (i in felder(wechslerText) ?: return null) art[i] = WECHSLER
             for (i in felder(mischerText) ?: return null) art[i] = MISCHER
+            val start = startText?.let { werte(it, anzahl, erlaubt) ?: return null }
             val zeit = teile[6].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             val tanks = if (zweiFarben) {
                 werte(teile[8], anzahl, 0..GOLD) ?: return null
@@ -228,7 +264,7 @@ class Spiel(
             } else {
                 quellen(breite, hoehe, zweiFarben)
             }
-            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder, gezeigt, art)
+            return Spiel(breite, hoehe, loesung, zustaende, fest, zuege, zeit, teile[7] == "1", zweiFarben, tanks, rundum, startfelder, gezeigt, art, start)
         }
 
         private fun IntArray.ziffern() = joinToString("") { it.toString(36) }

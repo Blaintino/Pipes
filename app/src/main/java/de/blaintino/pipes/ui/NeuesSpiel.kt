@@ -47,7 +47,7 @@ data class Wahl(
 
 /**
  * Blatt von unten mit allem rund um ein neues Spiel. [weiterspielen] ist null, wenn im gewählten
- * Modus nichts anderes läuft; [loesungZeigen] ist null, wenn es nichts zu zeigen gibt.
+ * Modus nichts anderes läuft; [loesungZeigen] ist null, wenn es nichts zu zeigen gibt, [neustart], wenn kein Rätsel da ist.
  */
 @Composable
 fun NeuesSpiel(
@@ -58,6 +58,7 @@ fun NeuesSpiel(
     weiterspielen: (() -> Unit)?,
     loesungZeigen: (() -> Unit)?,
     anleitung: () -> Unit,
+    neustart: (() -> Unit)?,
     schliessen: () -> Unit,
 ) {
     Box(
@@ -114,6 +115,9 @@ fun NeuesSpiel(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { loesungZeigen?.invoke() }, enabled = loesungZeigen != null) {
                     Text("Lösung zeigen", color = Farben.schriftLeise, fontSize = 15.sp)
+                }
+                TextButton(onClick = { neustart?.invoke() }, enabled = neustart != null) {
+                    Text("Neustart", color = Farben.schriftLeise, fontSize = 15.sp)
                 }
                 TextButton(onClick = schliessen) {
                     Text("Abbrechen", color = Farben.schriftLeise, fontSize = 15.sp)

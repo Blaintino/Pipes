@@ -288,6 +288,31 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun neustartStelltDenAnfangWiederHer() {
+        val zufall = Random(5)
+        val anfang = GeneratorZwei.erzeugeGemischt(9, 9, zufall)
+        var gespielt = anfang.mitZeit(7000).mitTipp(3)
+        repeat(30) { gespielt = gespielt.gedreht(zufall.nextInt(81)) }
+        gespielt = gespielt.fixierungGewechselt(4)
+        val neu = Spiel.laden(gespielt.speichern())!!.neugestartet()
+        assertArrayEquals(anfang.zustaende(), neu.zustaende())
+        assertEquals(0, neu.zuege)
+        assertEquals(7000, neu.zeit)
+        assertEquals(1, neu.tipps)
+        assertTrue((0 until 81).none { neu.istFest(it) })
+        // Gelöst beginnt alles bei null.
+        val nachLoesung = gespielt.aufgeloest().neugestartet()
+        assertEquals(0, nachLoesung.zeit)
+        assertEquals(0, nachLoesung.tipps)
+        assertTrue(!nachLoesung.aufgedeckt && !nachLoesung.geloest)
+        // Ein alter Stand ohne Startstellungen wird neu verdreht.
+        val alt = gespielt.speichern().split(";").filterNot { it.startsWith("S") }.joinToString(";")
+        val ersatz = Spiel.laden(alt)!!.neugestartet(zufall)
+        assertTrue(!ersatz.geloest && ersatz.zuege == 0)
+        assertArrayEquals(anfang.aufgeloest().zustaende(), ersatz.aufgeloest().zustaende())
+    }
+
+    @Test
     fun jedesGemischteRaetselHatZweiBausteine() {
         val zufall = Random(41)
         val gesehen = HashMap<String, Int>()

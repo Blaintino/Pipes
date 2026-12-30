@@ -350,6 +350,20 @@ class BedienungTest {
     }
 
     @Test
+    fun neustartNachRueckfrage() {
+        val vorher = spiel.speichern().split(";")[4]
+        regel.runOnUiThread { repeat(4) { modell.antippen(it, false) } }
+        regel.runOnUiThread { modell.antippen(0, false) }
+        regel.waitForIdle()
+        menue()
+        klick("Neustart")
+        klick("Neu starten")
+        assertEquals(0, spiel.zuege)
+        assertEquals(vorher, spiel.speichern().split(";")[4])
+        regel.onNodeWithText("Starten").assertDoesNotExist()
+    }
+
+    @Test
     fun antippenDreht() {
         val vorher = spiel.zustand(7)
         val punkt = ort(7)

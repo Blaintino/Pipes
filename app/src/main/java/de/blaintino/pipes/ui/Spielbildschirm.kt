@@ -65,12 +65,13 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var anleitungOffen by rememberSaveable { mutableStateOf(false) }
     var wahl by remember { mutableStateOf(Wahl(false, false, 15, 15)) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var neustartFragen by remember { mutableStateOf(false) }
     var gehalten by remember { mutableStateOf(false) }
     // Wurde während des Haltens ein Feld angetippt, war der Druck kein Umschalten.
     var beimHaltenBenutzt by remember { mutableStateOf(false) }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
-    val verdeckt = menueOffen || eigeneOffen || anleitungOffen || nachfrage != null
+    val verdeckt = menueOffen || eigeneOffen || anleitungOffen || nachfrage != null || neustartFragen
     LaunchedEffect(verdeckt) { modell.spielfeldVerdeckt(verdeckt) }
 
     // Vor dem Verwerfen eines begonnenen Rätsels nachfragen.
@@ -234,6 +235,18 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     null
                 },
                 anleitung = { anleitungOffen = true },
+                neustart = if (spiel != null && !modell.erzeugtGerade) {
+                    {
+                        if (spiel.angefangen) {
+                            neustartFragen = true
+                        } else {
+                            menueOffen = false
+                            modell.neustart()
+                        }
+                    }
+                } else {
+                    null
+                },
                 schliessen = { menueOffen = false },
             )
         }
@@ -241,6 +254,24 @@ fun Spielbildschirm(modell: SpielViewModel) {
             BackHandler { anleitungOffen = false }
             Anleitung { anleitungOffen = false }
         }
+    }
+
+    if (neustartFragen) {
+        AlertDialog(
+            onDismissRequest = { neustartFragen = false },
+            title = { Text("Rätsel neu starten?") },
+            text = { Text("Alle Drehungen und Fixierungen gehen verloren. Zeit und Tipps zählen weiter.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    neustartFragen = false
+                    menueOffen = false
+                    modell.neustart()
+                }) { Text("Neu starten") }
+            },
+            dismissButton = {
+                TextButton(onClick = { neustartFragen = false }) { Text("Weiterspielen") }
+            },
+        )
     }
 
     nachfrage?.let { aktion ->

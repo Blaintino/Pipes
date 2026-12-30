@@ -180,6 +180,19 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         sprung = null
     }
 
+    /** Dasselbe Rätsel noch einmal von vorn. */
+    fun neustart() {
+        if (erzeugtGerade) return
+        uhrStellen()
+        val jetzt = spiel ?: return
+        uebernehmen(jetzt.neugestartet())
+        fixierenAn = false
+        sucheZuruecksetzen()
+        gewinnAusgeblendet = false
+        seit = null // die Uhr setzt für den neuen Stand neu an
+        uhrStellen()
+    }
+
     private fun sucheZuruecksetzen() {
         sprung = null
         zuletztOffen = -1
