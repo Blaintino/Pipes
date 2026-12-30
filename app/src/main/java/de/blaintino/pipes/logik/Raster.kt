@@ -52,22 +52,18 @@ const val NORMAL = 0
 /** Zwei Anschlüsse, durchgehend verbunden; dahinter fließt die andere Farbe. */
 const val WECHSLER = 1
 /**
- * Drei Anschlüsse: zwei Eingänge und ein Ausgang, an dem ein goldenes Netz beginnt. Die Arten
- * MISCHER bis MISCHER + 2 sagen, wie viele Vierteldrehungen hinter der Lücke der Ausgang liegt.
+ * Drei Anschlüsse: Die beiden gegenüberliegenden sind die Eingänge, der mittlere ist der Ausgang,
+ * an dem ein goldenes Netz beginnt.
  */
 const val MISCHER = 2
 
 /** So viele Leitungen hat eine Kachel höchstens; Leitungen zählen als Feld * KANAELE + Kanal. */
 const val KANAELE = 3
 
-fun istMischer(art: Int): Boolean = art >= MISCHER
+fun istMischer(art: Int): Boolean = art == MISCHER
 
-/** Der Ausgang eines Mischers in der Stellung [z]. */
-fun ausgang(z: Int, art: Int): Int {
-    var r = 15 and z.inv()
-    repeat(art - MISCHER + 1) { r = drehen(r) }
-    return r
-}
+/** Der Ausgang eines Mischers in der Stellung [z]: gegenüber der Lücke. */
+fun ausgang(z: Int): Int = gegenueber(15 and z.inv())
 
 fun kanalzahl(z: Int, art: Int): Int = when {
     art == NORMAL -> kanalzahl(z)
@@ -84,7 +80,7 @@ fun kanalArme(z: Int, kanal: Int, art: Int): Int = when {
     art == NORMAL -> kanalArme(z, kanal)
     art == WECHSLER -> if (kanal == 0) Integer.lowestOneBit(z) else z - Integer.lowestOneBit(z)
     else -> {
-        var r = ausgang(z, art)
+        var r = ausgang(z)
         repeat(kanal) {
             do r = drehen(r) while (z and r == 0)
         }

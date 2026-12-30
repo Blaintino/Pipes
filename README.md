@@ -33,7 +33,7 @@ wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 - **Brücke:** zwei getrennte Leitungen in einer Kachel, als Kreuzung (Drehen ändert nichts) oder als
   Doppelbogen (zwei Stellungen).
 - **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
-- **Mischer** (Schalter unter „Neues Spiel“, ab 5×5): Raute mit kleinem goldenem Viereck am Ausgang. Kommt an den
+- **Mischer** (Schalter unter „Neues Spiel“, ab 5×5): Raute mit kleinem goldenem Viereck am Ausgang, die Eingänge liegen sich gegenüber. Kommt an den
   beiden Eingängen einmal Türkis und einmal Violett an, fließt dort Gold in ein eigenes Netz.
   Ein Farbwechsler lässt Gold unverändert.
 - **Farbwechsler** (Schalter unter „Neues Spiel“): Rohrstück mit zweifarbiger Raute, deren Hälften zu den beiden

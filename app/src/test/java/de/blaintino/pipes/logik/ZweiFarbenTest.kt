@@ -287,7 +287,8 @@ class ZweiFarbenTest {
     fun mischerGibtGoldNurAusTuerkisUndViolett() {
         // Oben: türkise Quelle, Mischer, violette Quelle; der Ausgang zeigt nach unten.
         val felder = intArrayOf(OST, WEST or OST or SUED, WEST, OST, NORD or WEST or OST, WEST)
-        val art = IntArray(6).also { it[1] = (MISCHER..MISCHER + 2).first { a -> ausgang(felder[1], a) == SUED } }
+        val art = IntArray(6).also { it[1] = MISCHER }
+        assertEquals(SUED, ausgang(felder[1]))
         val farben = netz(felder, 3, 2, intArrayOf(0, 2), art = art)
         assertEquals(GOLD, farben[1 * KANAELE])
         assertEquals(GOLD, farben[3 * KANAELE])

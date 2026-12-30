@@ -307,7 +307,7 @@ object GeneratorZwei {
                 val arme = RICHTUNGEN.filter { it != luecke }
                 val nachbarn = arme.map { nachbar(i, it, breite, hoehe, rund) }
                 if (nachbarn.any { it < 0 || it in quellen || zustaende[it] != 0 }) continue
-                art[i] = MISCHER + zufall.nextInt(3)
+                art[i] = MISCHER
                 zustaende[i] = 15 - luecke
                 quelle[i * KANAELE] = true
                 for (r in arme) kante(i, r, kanalVon(15 - luecke, r, art[i]))

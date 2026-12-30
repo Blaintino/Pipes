@@ -56,6 +56,7 @@ import de.blaintino.pipes.logik.ausgang
 import de.blaintino.pipes.logik.istMischer
 import de.blaintino.pipes.logik.drehen
 import de.blaintino.pipes.logik.gegenueber
+import de.blaintino.pipes.logik.MISCHER
 import de.blaintino.pipes.logik.RICHTUNGEN
 import de.blaintino.pipes.logik.kanalArme
 import kotlin.math.ceil
@@ -323,42 +324,30 @@ private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte:
 
 /**
  * Mischer: eine Raute wie beim Wechsler. An der Spitze zum Ausgang sitzt ein kleines goldenes
- * Viereck; den Rest teilen sich die Eingänge, jeder zu seinem Anschluss hin. Ohne Wasser bleiben
- * sie hell, denn welcher Türkis und welcher Violett bekommt, ist gleich.
+ * Viereck; den Rest teilen sich die beiden gegenüberliegenden Eingänge in der Mitte. Ohne Wasser
+ * bleiben sie hell, denn welcher Türkis und welcher Violett bekommt, ist gleich.
  */
 private fun DrawScope.zeichneMischer(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
-    val art = spiel.art(i)
-    for (kanal in 0..2) arme(mitte, kanalArme(zustand, kanal, art), halb, rohrfarbe(spiel.farbe(i, kanal)), dicke)
+    for (kanal in 0..2) arme(mitte, kanalArme(zustand, kanal, MISCHER), halb, rohrfarbe(spiel.farbe(i, kanal)), dicke)
 
     val raute = Raute(mitte, halb)
-    val aus = ausgang(zustand, art)
-    val luecke = 15 and zustand.inv()
+    val aus = ausgang(zustand)
     val trennung = Stroke(halb * 0.08f)
     fun feld(flaeche: Path, farbe: Color) {
         drawPath(flaeche, farbe)
         drawPath(flaeche, Farben.hintergrund, style = trennung)
     }
     for (kanal in 1..2) {
-        val hier = kanalArme(zustand, kanal, art)
-        val dort = kanalArme(zustand, 3 - kanal, art)
-        val flaeche = when {
-            // Eingänge gegenüber: der Rest wird in der Mitte geteilt.
-            dort == gegenueber(hier) ->
-                vieleck(listOf(mitte, raute.zwischen(aus, hier), raute.ecke(hier), raute.ecke(luecke)))
-            // Übereck: Der Eingang gegenüber dem Ausgang bekommt auch das Viertel ohne Rohr.
-            hier == gegenueber(aus) -> vieleck(listOf(
-                mitte,
-                raute.zwischen(hier, dort),
-                raute.ecke(hier),
-                raute.ecke(luecke),
-                raute.zwischen(luecke, aus)))
-            else -> vieleck(listOf(mitte, raute.zwischen(hier, aus), raute.ecke(hier), raute.zwischen(hier, dort)))
-        }
+        val hier = kanalArme(zustand, kanal, MISCHER)
         val farbe = spiel.farbe(i, kanal)
-        feld(flaeche, if (farbe != 0) rohrfarbe(farbe) else Farben.schriftLeise)
+        feld(
+            vieleck(listOf(mitte, raute.zwischen(aus, hier), raute.ecke(hier), raute.ecke(gegenueber(aus)))),
+            if (farbe != 0) rohrfarbe(farbe) else Farben.schriftLeise,
+        )
     }
+    val links = drehen(aus)
     feld(
-        vieleck(listOf(mitte, raute.zwischen(aus, drehen(aus)), raute.ecke(aus), raute.zwischen(aus, gegenueber(drehen(aus))))),
+        vieleck(listOf(mitte, raute.zwischen(aus, links), raute.ecke(aus), raute.zwischen(aus, gegenueber(links)))),
         Farben.rohrGold,
     )
     rautenrand(raute, halb)

@@ -160,12 +160,7 @@ class Spiel(
         // Von Tipps gezeigte Felder.
         if (gezeigt.isNotEmpty()) TIPPS + gezeigt.joinToString(",") else null,
         if (hatWechsler) WECHSLER_KENNUNG + (0 until anzahl).filter { art[it] == WECHSLER }.joinToString(",") else null,
-        // Mischer als Feld:Drehung des Ausgangs.
-        if (hatMischer) {
-            MISCHER_KENNUNG + (0 until anzahl).filter { istMischer(art[it]) }.joinToString(",") { "$it:${art[it] - MISCHER}" }
-        } else {
-            null
-        },
+        if (hatMischer) MISCHER_KENNUNG + (0 until anzahl).filter { istMischer(art[it]) }.joinToString(",") else null,
         // Gewürfelte Quellenplätze; ohne diesen Teil gelten die festen.
         if (zweiFarben) QUELLEN + startfelder.joinToString(",") else null,
         // Ein letzter Teil "R" kennzeichnet "Rundum".
@@ -216,11 +211,7 @@ class Spiel(
             val gezeigt = felder(tippText)?.toSet() ?: return null
             val art = IntArray(anzahl)
             for (i in felder(wechslerText) ?: return null) art[i] = WECHSLER
-            for (eintrag in mischerText?.split(",").orEmpty()) {
-                val (feld, drehung) = eintrag.split(":").takeIf { it.size == 2 } ?: return null
-                val i = feld.toIntOrNull()?.takeIf { it in 0 until anzahl } ?: return null
-                art[i] = MISCHER + (drehung.toIntOrNull()?.takeIf { it in 0..2 } ?: return null)
-            }
+            for (i in felder(mischerText) ?: return null) art[i] = MISCHER
             val zeit = teile[6].toLongOrNull()?.takeIf { it >= 0 } ?: return null
             val tanks = if (zweiFarben) {
                 werte(teile[8], anzahl, 0..GOLD) ?: return null
