@@ -44,6 +44,31 @@ fun kanalArme(z: Int, kanal: Int): Int = when (z) {
 /** Zu welcher Leitung der Anschluss [richtung] gehört. */
 fun kanalVon(z: Int, richtung: Int): Int = if (istBruecke(z) && kanalArme(z, 0) and richtung == 0) 1 else 0
 
+// Ein Farbwechsler ist eine Kachel mit zwei Anschlüssen, die die Farbe tauscht: durchgehend
+// verbunden, aber mit je einer Farbe pro Anschluss. Deshalb zählt jeder Anschluss als "Seite".
+
+/** Seite 0 ist der erste Anschluss in der Reihenfolge Nord, Ost, Süd, West, Seite 1 der andere. */
+fun kanalzahl(z: Int, wechsler: Boolean): Int = if (wechsler) 2 else kanalzahl(z)
+
+fun kanalArme(z: Int, kanal: Int, wechsler: Boolean): Int = when {
+    !wechsler -> kanalArme(z, kanal)
+    kanal == 0 -> Integer.lowestOneBit(z)
+    else -> z - Integer.lowestOneBit(z)
+}
+
+fun kanalVon(z: Int, richtung: Int, wechsler: Boolean): Int = when {
+    !wechsler -> kanalVon(z, richtung)
+    richtung == Integer.lowestOneBit(z) -> 0
+    else -> 1
+}
+
+/** Türkis wird Violett und umgekehrt; 0 und "beide" bleiben. */
+fun getauscht(farbe: Int): Int = when (farbe) {
+    TUERKIS -> VIOLETT
+    VIOLETT -> TUERKIS
+    else -> farbe
+}
+
 /** Dreht eine Kachel um 90° im Uhrzeigersinn. */
 fun drehen(z: Int): Int = when (z) {
     BRUECKE_GERADE -> BRUECKE_GERADE
@@ -101,7 +126,8 @@ fun nachbar(i: Int, richtung: Int, breite: Int, hoehe: Int, rund: Boolean): Int 
 
 /**
  * Farben aller Leitungen (Index: Feld * 2 + Kanal), ausgehend von den Quellen. Eine Kante zählt
- * nur, wenn beide Kacheln dorthin zeigen. 0 = nicht versorgt.
+ * nur, wenn beide Kacheln dorthin zeigen. 0 = nicht versorgt, beide Farben = die Netze berühren
+ * sich. Bei einem Farbwechsler ([wechsler]) hat jeder Anschluss seine eigene Farbe.
  */
 fun netz(
     zustaende: IntArray,
@@ -109,30 +135,42 @@ fun netz(
     hoehe: Int,
     quellen: IntArray,
     rund: Boolean = false,
+    wechsler: BooleanArray? = null,
 ): IntArray {
     val farben = IntArray(zustaende.size * 2)
     val offen = IntArray(zustaende.size * 2)
+    val inhalt = IntArray(zustaende.size * 2)
     quellen.forEachIndexed { nummer, quelle ->
-        val farbe = 1 shl nummer
         var n = 0
-        if (farben[quelle * 2] and farbe == 0) {
-            farben[quelle * 2] = farben[quelle * 2] or farbe
-            offen[n++] = quelle * 2
+        var gefunden = 0
+        val gefuellt = IntArray(zustaende.size * 2)
+        fun fuelle(knoten: Int, farbe: Int) {
+            if (inhalt[knoten] != 0) return
+            inhalt[knoten] = farbe
+            gefuellt[gefunden++] = knoten
+            offen[n++] = knoten
         }
+        // Schon von der anderen Quelle erreicht: dann ist alles bereits als Berührung markiert.
+        if (farben[quelle * 2] == 0) fuelle(quelle * 2, 1 shl nummer)
         while (n > 0) {
             val knoten = offen[--n]
             val i = knoten / 2
-            val arme = kanalArme(zustaende[i], knoten % 2)
+            val wechselt = wechsler != null && wechsler[i]
+            if (wechselt) fuelle(knoten xor 1, getauscht(inhalt[knoten]))
+            val arme = kanalArme(zustaende[i], knoten % 2, wechselt)
             for (r in RICHTUNGEN) {
                 if (arme and r == 0) continue
                 val j = nachbar(i, r, breite, hoehe, rund)
                 if (j < 0 || arme(zustaende[j]) and gegenueber(r) == 0) continue
-                val ziel = j * 2 + kanalVon(zustaende[j], gegenueber(r))
-                if (farben[ziel] and farbe == 0) {
-                    farben[ziel] = farben[ziel] or farbe
-                    offen[n++] = ziel
-                }
+                fuelle(j * 2 + kanalVon(zustaende[j], gegenueber(r), wechsler != null && wechsler[j]), inhalt[knoten])
             }
+        }
+        // Liegt eine andere Quelle im selben Netz, berühren sich die Farben.
+        val kontakt = quellen.indices.any { it != nummer && inhalt[quellen[it] * 2] != 0 }
+        for (k in 0 until gefunden) {
+            val knoten = gefuellt[k]
+            farben[knoten] = farben[knoten] or if (kontakt) TUERKIS or VIOLETT else inhalt[knoten]
+            inhalt[knoten] = 0
         }
     }
     return farben
@@ -149,6 +187,7 @@ fun istGeloest(
     quellen: IntArray = intArrayOf(mitte(breite, hoehe)),
     tanks: IntArray? = null,
     rund: Boolean = false,
+    wechsler: BooleanArray? = null,
 ): Boolean {
     var anschluesse = 0
     var leitungen = 0
@@ -164,9 +203,9 @@ fun istGeloest(
     }
     // Ein Wald mit einem Baum je Quelle hat genau (Leitungen − Quellen) Kanten.
     if (anschluesse != 2 * (leitungen - quellen.size)) return false
-    val farben = netz(zustaende, breite, hoehe, quellen, rund)
+    val farben = netz(zustaende, breite, hoehe, quellen, rund, wechsler)
     for (i in zustaende.indices) {
-        for (k in 0 until kanalzahl(zustaende[i])) {
+        for (k in 0 until kanalzahl(zustaende[i], wechsler != null && wechsler[i])) {
             val farbe = farben[i * 2 + k]
             if (farbe == 0 || farbe == (TUERKIS or VIOLETT)) return false
         }

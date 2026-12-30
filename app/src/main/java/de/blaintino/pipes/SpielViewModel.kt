@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 
 private const val MODUS = "zwei_farben"
 private const val RUNDUM = "rundum"
+private const val WECHSLER = "wechsler"
 
 /** Jeder Modus behält sein eigenes laufendes Rätsel. */
 private fun schluessel(zweiFarben: Boolean) = if (zweiFarben) "spiel_zwei" else "spiel"
@@ -38,6 +39,10 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Neue Rätsel haben keinen Rand. */
     var rundum by mutableStateOf(speicher.getBoolean(RUNDUM, false))
+        private set
+
+    /** Neue Rätsel mit zwei Farben bekommen Farbwechsler. */
+    var wechsler by mutableStateOf(speicher.getBoolean(WECHSLER, false))
         private set
 
     var spiel by mutableStateOf(gespeichert(zweiFarben))
@@ -88,8 +93,9 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     fun stand(zwei: Boolean): Spiel? = if (zwei == zweiFarben) spiel else gespeichert(zwei)
 
     /** Beginnt ein neues Rätsel mit der Auswahl aus "Neues Spiel". */
-    fun starten(zwei: Boolean, rund: Boolean, breite: Int, hoehe: Int) {
+    fun starten(zwei: Boolean, rund: Boolean, mitWechslern: Boolean, breite: Int, hoehe: Int) {
         rundumSetzen(rund)
+        wechslerSetzen(mitWechslern)
         modus(zwei)
         neu(breite, hoehe)
     }
@@ -115,16 +121,24 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         speicher.edit { putBoolean(RUNDUM, rundum) }
     }
 
+    fun wechslerSetzen(an: Boolean) {
+        wechsler = an
+        speicher.edit { putBoolean(WECHSLER, an) }
+    }
+
     fun neu(breite: Int, hoehe: Int) {
         auftrag?.cancel()
         erzeugtGerade = true
         uhrStellen()
         val zwei = zweiFarben
         val rund = rundum
+        val mitWechslern = wechsler
         auftrag = viewModelScope.launch {
             val neues = withContext(Dispatchers.Default) {
                 if (zwei) {
-                    GeneratorZwei.erzeuge(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
+                    GeneratorZwei.erzeuge(
+                        breite, hoehe, abbrechen = { ensureActive() }, rund = rund, mitWechslern = mitWechslern,
+                    )
                 } else {
                     Generator.erzeuge(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
                 }

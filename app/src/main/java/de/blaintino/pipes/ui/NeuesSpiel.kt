@@ -38,7 +38,13 @@ import androidx.compose.ui.unit.sp
 private val SCHNELLWAHL = listOf(5, 9, 15, 25)
 
 /** Was für das nächste Rätsel ausgewählt ist. */
-data class Wahl(val zweiFarben: Boolean, val rundum: Boolean, val breite: Int, val hoehe: Int)
+data class Wahl(
+    val zweiFarben: Boolean,
+    val rundum: Boolean,
+    val wechsler: Boolean,
+    val breite: Int,
+    val hoehe: Int,
+)
 
 /**
  * Blatt von unten mit allem rund um ein neues Spiel. [weiterspielen] ist null, wenn im gewählten
@@ -90,21 +96,12 @@ fun NeuesSpiel(
                 val name = if (schnell) "Eigene" else "${wahl.breite}×${wahl.hoehe}"
                 Chip(name, !schnell, Modifier.weight(1f), eigeneGroesse)
             }
-            // Kein dritter Modus, sondern ein Zusatz zu beiden: deshalb abgesetzt und als Schalter.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Farben.rand, RoundedCornerShape(16.dp))
-                    .toggleable(wahl.rundum, role = Role.Switch) { waehlen(wahl.copy(rundum = it)) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Rundum", color = Farben.schrift, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text("Feld ohne Rand, für beide Modi", color = Farben.schriftLeise, fontSize = 13.sp)
+            // Kein dritter Modus, sondern Zusätze: deshalb abgesetzt und als Schalter.
+            Zusatz("Rundum", "Feld ohne Rand, für beide Modi", wahl.rundum) { waehlen(wahl.copy(rundum = it)) }
+            if (wahl.zweiFarben) {
+                Zusatz("Farbwechsler", "Tauscht Türkis und Violett, nur bei Zwei Farben", wahl.wechsler) {
+                    waehlen(wahl.copy(wechsler = it))
                 }
-                Switch(checked = wahl.rundum, onCheckedChange = null)
             }
             Button(onClick = starten, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Starten", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -123,5 +120,24 @@ fun NeuesSpiel(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Zusatz(name: String, erklaerung: String, an: Boolean, setzen: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Farben.rand, RoundedCornerShape(16.dp))
+            .toggleable(an, role = Role.Switch, onValueChange = setzen)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(name, color = Farben.schrift, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(erklaerung, color = Farben.schriftLeise, fontSize = 13.sp)
+        }
+        Switch(checked = an, onCheckedChange = null)
     }
 }
