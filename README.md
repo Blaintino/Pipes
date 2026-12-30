@@ -35,7 +35,7 @@ wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 - **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
 - **Mischer** (Schalter unter „Neues Spiel“, ab 5×5): Raute mit kleinem goldenem Viereck am Ausgang, die Eingänge liegen sich gegenüber. Kommt an den
   beiden Eingängen einmal Türkis und einmal Violett an, fließt dort Gold in ein eigenes Netz.
-  Ein Farbwechsler lässt Gold unverändert.
+  Ein Farbwechsler lässt Gold unverändert; in neuen Rätseln steht deshalb keiner in einem goldenen Netz.
 - **Farbwechsler** (Schalter unter „Neues Spiel“): Rohrstück mit zweifarbiger Raute, deren Hälften zu den beiden
   Anschlüssen zeigen. Hinter ihm fließt die andere Farbe, in beide Richtungen; zwei hintereinander heben sich auf.
 

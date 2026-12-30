@@ -295,7 +295,8 @@ private fun DrawScope.arme(mitte: Offset, maske: Int, halb: Float, farbe: Color,
 /**
  * Farbwechsler: jeder Anschluss in seiner Farbe, in der Mitte eine Raute, deren Hälften zu den
  * beiden Anschlüssen zeigen und deren Farbe tragen. Beim Bogen läuft die Trennlinie diagonal.
- * Ohne Wasser stehen dort Türkis und Violett, damit man den Wechsler erkennt.
+ * Ohne Wasser und bei Gold, das er nicht ändert, stehen dort Türkis und Violett, damit man den
+ * Wechsler erkennt.
  */
 private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
     val anschluesse = IntArray(2) { kanalArme(zustand, it, WECHSLER) }
@@ -317,7 +318,8 @@ private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte:
                 raute.zwischen(gegenueber(hier), gegenueber(dort))))
         }
         val farbe = spiel.farbe(i, seite)
-        drawPath(haelfte, rohrfarbe(if (farbe != 0) farbe else if (seite == erste) TUERKIS else VIOLETT))
+        val eigene = if (seite == erste) TUERKIS else VIOLETT
+        drawPath(haelfte, rohrfarbe(if (farbe == 0 || farbe == GOLD) eigene else farbe))
     }
     rautenrand(raute, halb)
 }

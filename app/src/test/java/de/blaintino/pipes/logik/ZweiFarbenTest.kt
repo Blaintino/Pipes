@@ -278,6 +278,16 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun keinWechslerStehtInEinemGoldenenNetz() {
+        val zufall = Random(23)
+        for (rund in listOf(false, true)) for (b in listOf(5, 9, 15)) repeat(40) {
+            val spiel = GeneratorZwei.erzeuge(b, b, zufall, rund = rund, mitWechslern = true, mitMischern = true)
+            val loesung = spiel.aufgeloest()
+            for (i in 0 until b * b) if (spiel.art(i) == WECHSLER) assertTrue(loesung.farbe(i, 0) != GOLD)
+        }
+    }
+
+    @Test
     fun wechslerAmRandBringenDieErzeugungNichtZumAbsturz() {
         val zufall = Random(8)
         repeat(300) { GeneratorZwei.erzeuge(4, 4, zufall, mitWechslern = true) }

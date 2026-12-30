@@ -67,6 +67,7 @@ object GeneratorZwei {
             var ohneFortschritt = 0
             for (runde in 0 until MAX_RUNDEN) {
                 abbrechen()
+                wald.goldWechslerEntfernen()
                 wald.tanksSetzen(tanks, anzahlTanks(breite * hoehe))
                 val loeser = Loeser(breite, hoehe, wald.zustaende, quellen, tanks, rund, wald.art)
                 check(loeser.loesen()) { "Ein erzeugtes Rätsel muss lösbar sein" }
@@ -127,6 +128,7 @@ object GeneratorZwei {
             } else if (!wald.verschieben()) {
                 continue
             }
+            wald.goldWechslerEntfernen()
             wald.tanksSetzen(tanks, anzahlTanks(felder))
             val offen = offenOhneTanks()
             val behalten = offen >= bestes && wald.ausgewogen() &&
@@ -192,6 +194,16 @@ object GeneratorZwei {
         private fun gueltig(): Boolean =
             art.none { istMischer(it) } || istGeloest(zustaende, breite, hoehe, quellen, null, rund, art)
 
+        /**
+         * Ein Wechsler in einem goldenen Netz hat nichts zu tauschen und wird zum gewöhnlichen Rohr.
+         * Die Farben bleiben dabei, wie sie sind.
+         */
+        fun goldWechslerEntfernen() {
+            if (art.none { istMischer(it) }) return
+            val farben = farben()
+            for (i in 0 until anzahl) if (art[i] == WECHSLER && farben[i * KANAELE] == GOLD) art[i] = NORMAL
+        }
+
         /** Führt [aenderung] aus und nimmt sie zurück, wenn dabei ein Mischer leer ausgeht. */
         private inline fun versuchen(aenderung: () -> Unit): Boolean {
             val vorher = zustaende.copyOf()
@@ -206,9 +218,11 @@ object GeneratorZwei {
         /** Setzt Wechsler auf Kacheln mit zwei Anschlüssen, bis es [ziel] sind. */
         fun wechslerSetzen(ziel: Int) {
             var da = art.count { it == WECHSLER }
+            val farben = farben()
             for (i in (0 until anzahl).shuffled(zufall)) {
                 if (da >= ziel) break
                 if (besonders(i) || i in quellen || Integer.bitCount(zustaende[i]) != 2) continue
+                if (farben[i * KANAELE] == GOLD) continue
                 if (versuchen { art[i] = WECHSLER }) da++
             }
         }
