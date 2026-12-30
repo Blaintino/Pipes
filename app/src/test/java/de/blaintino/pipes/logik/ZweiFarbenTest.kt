@@ -14,7 +14,7 @@ class ZweiFarbenTest {
     private fun Spiel.tanks() = IntArray(anzahl) { tank(it) }
 
     private fun Spiel.loeser() =
-        Loeser(breite, hoehe, zustaende(), quellfelder(), tanks(), rundum, wechslerfelder())
+        Loeser(breite, hoehe, zustaende(), quellfelder(), tanks(), rundum, artfelder())
 
     /** Unabhängige Gegenprobe: zählt alle Lösungen durch Probieren. */
     private fun anzahlLoesungen(spiel: Spiel): Int {
@@ -24,7 +24,7 @@ class ZweiFarbenTest {
         val tanks = spiel.tanks()
         val wahl = IntArray(b * h)
         fun suche(i: Int): Int {
-            if (i == b * h) return if (istGeloest(wahl, b, h, quellen, tanks, spiel.rundum, spiel.wechslerfelder())) 1 else 0
+            if (i == b * h) return if (istGeloest(wahl, b, h, quellen, tanks, spiel.rundum, spiel.artfelder())) 1 else 0
             var summe = 0
             var z = spiel.zustand(i)
             val gesehen = HashSet<Int>()
@@ -236,38 +236,38 @@ class ZweiFarbenTest {
     fun wechslerTauschtDieFarbeUndVerraetBeruehrungen() {
         // Eine Reihe: Quelle, Wechsler, Endstück. Hinter dem Wechsler ist es violett.
         val felder = intArrayOf(OST, OST or WEST, WEST, OST, OST or WEST, WEST)
-        val wechsler = booleanArrayOf(false, true, false, false, false, false)
-        val farben = netz(felder, 3, 2, intArrayOf(0, 3), wechsler = wechsler)
+        val art = intArrayOf(NORMAL, WECHSLER, NORMAL, NORMAL, NORMAL, NORMAL)
+        val farben = netz(felder, 3, 2, intArrayOf(0, 3), art = art)
         assertEquals(TUERKIS, farben[0])
-        assertEquals(TUERKIS, farben[3]) // Westseite des Wechslers (zweiter Anschluss)
-        assertEquals(VIOLETT, farben[2]) // Ostseite
-        assertEquals(VIOLETT, farben[4])
+        assertEquals(TUERKIS, farben[1 * KANAELE + 1]) // Westseite des Wechslers (zweiter Anschluss)
+        assertEquals(VIOLETT, farben[1 * KANAELE]) // Ostseite
+        assertEquals(VIOLETT, farben[2 * KANAELE])
         // Sind beide Quellen über den Wechsler verbunden, gilt das als Berührung.
-        val verbunden = netz(felder, 3, 2, intArrayOf(0, 2), wechsler = wechsler)
+        val verbunden = netz(felder, 3, 2, intArrayOf(0, 2), art = art)
         assertEquals(TUERKIS or VIOLETT, verbunden[0])
-        assertEquals(TUERKIS or VIOLETT, verbunden[4])
+        assertEquals(TUERKIS or VIOLETT, verbunden[2 * KANAELE])
     }
 
     @Test
     fun raetselMitWechslernSindEindeutigUndBrauchenSie() {
         val zufall = Random(61)
-        for (rund in listOf(false, true)) for ((b, anzahl) in listOf(3 to 10, 5 to 20, 9 to 10, 15 to 3)) {
+        for (rund in listOf(false, true)) for ((b, anzahl) in listOf(3 to 10, 5 to 20, 9 to 80, 15 to 3)) {
             var offen = 0
             repeat(anzahl) {
                 val spiel = GeneratorZwei.erzeuge(b, b, zufall, rund = rund, mitWechslern = true)
                 assertTrue(spiel.hatWechsler || b < 5)
-                for (i in 0 until b * b) if (spiel.istWechsler(i)) assertEquals(2, Integer.bitCount(spiel.zustand(i)))
+                for (i in 0 until b * b) if (spiel.art(i) == WECHSLER) assertEquals(2, Integer.bitCount(spiel.zustand(i)))
                 val loeser = spiel.loeser()
                 assertTrue(loeser.loesen())
                 assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
                 assertTrue(spiel.aufgeloest().geloest)
                 if (b == 3 && !rund) assertEquals(1, anzahlLoesungen(spiel))
                 val geladen = Spiel.laden(spiel.speichern())!!
-                assertArrayEquals(spiel.wechslerfelder(), geladen.wechslerfelder())
+                assertArrayEquals(spiel.artfelder(), geladen.artfelder())
                 assertEquals(spiel.speichern(), geladen.speichern())
                 val ohne = Loeser(
                     b, b, spiel.zustaende(), spiel.quellfelder(), spiel.tanks(), rund,
-                    spiel.wechslerfelder(), wechslerUnbekannt = true,
+                    spiel.artfelder(), wechslerUnbekannt = true,
                 )
                 assertTrue(ohne.loesen())
                 offen += (0 until b * b).count { !ohne.istEindeutig(it) }
@@ -281,6 +281,70 @@ class ZweiFarbenTest {
     fun wechslerAmRandBringenDieErzeugungNichtZumAbsturz() {
         val zufall = Random(8)
         repeat(300) { GeneratorZwei.erzeuge(4, 4, zufall, mitWechslern = true) }
+    }
+
+    @Test
+    fun mischerGibtGoldNurAusTuerkisUndViolett() {
+        // Oben: türkise Quelle, Mischer, violette Quelle; der Ausgang zeigt nach unten.
+        val felder = intArrayOf(OST, WEST or OST or SUED, WEST, OST, NORD or WEST or OST, WEST)
+        val art = IntArray(6).also { it[1] = MISCHER }
+        assertEquals(SUED, ausgang(felder[1]))
+        val farben = netz(felder, 3, 2, intArrayOf(0, 2), art = art)
+        assertEquals(GOLD, farben[1 * KANAELE])
+        assertEquals(GOLD, farben[3 * KANAELE])
+        assertEquals(GOLD, farben[5 * KANAELE])
+        // Nur ein Eingang versorgt (die violette Quelle zeigt weg): es fließt nichts.
+        val weggedreht = felder.copyOf().also { it[2] = OST }
+        val nurEine = netz(weggedreht, 3, 2, intArrayOf(0, 2), art = art)
+        assertEquals(0, nurEine[1 * KANAELE])
+    }
+
+    @Test
+    fun raetselMitMischernSindEindeutigUndHabenGold() {
+        val zufall = Random(71)
+        for (rund in listOf(false, true)) for (wechsler in listOf(false, true)) {
+            for ((b, anzahl) in listOf(5 to 30, 9 to 10, 15 to 3)) {
+                var gold = 0
+                var leitungen = 0
+                repeat(anzahl) {
+                    val spiel = GeneratorZwei.erzeuge(b, b, zufall, rund = rund, mitWechslern = wechsler, mitMischern = true)
+                    assertTrue(spiel.hatMischer)
+                    val loeser = spiel.loeser()
+                    assertTrue(loeser.loesen())
+                    val fertig = spiel.aufgeloest()
+                    assertArrayEquals(fertig.zustaende(), loeser.loesung())
+                    assertTrue(fertig.geloest)
+                    for (i in 0 until b * b) for (k in 0 until kanalzahl(fertig.zustand(i), fertig.art(i))) {
+                        leitungen++
+                        if (fertig.farbe(i, k) == GOLD) gold++
+                    }
+                    val geladen = Spiel.laden(spiel.speichern())!!
+                    assertArrayEquals(spiel.artfelder(), geladen.artfelder())
+                    assertEquals(spiel.speichern(), geladen.speichern())
+                }
+                println("Mischer $b×$b rund=$rund wechsler=$wechsler: ${100 * gold / leitungen} % Gold")
+                assertTrue("$b: zu wenig Gold", gold >= leitungen * 15 / 100)
+            }
+        }
+    }
+
+    @Test
+    fun mischerKommenAufKleinenUndSchmalenFeldernNichtInEineEndlosschleife() {
+        val zufall = Random(5)
+        for ((b, h) in listOf(3 to 3, 4 to 9, 5 to 5, 5 to 30, 30 to 5)) repeat(5) {
+            GeneratorZwei.erzeuge(b, h, zufall, mitMischern = true)
+        }
+    }
+
+    @Test
+    fun falschFixierteFelderWerdenGefunden() {
+        val spiel = GeneratorZwei.erzeuge(5, 5, Random(3))
+        val ziel = spiel.aufgeloest()
+        val falsch = (0 until 25).first { spiel.zustand(it) != ziel.zustand(it) }
+        val richtig = (0 until 25).first { spiel.zustand(it) == ziel.zustand(it) }
+        assertTrue(spiel.falschFixierte().isEmpty())
+        val fixiert = spiel.fixierungGewechselt(falsch).fixierungGewechselt(richtig)
+        assertEquals(listOf(falsch), fixiert.falschFixierte())
     }
 
     @Test

@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
 
 private const val MODUS = "zwei_farben"
 private const val RUNDUM = "rundum"
-private const val WECHSLER = "wechsler"
+private const val MIT_WECHSLERN = "wechsler"
+private const val MIT_MISCHERN = "mischer"
 
 /** Jeder Modus behält sein eigenes laufendes Rätsel. */
 private fun schluessel(zweiFarben: Boolean) = if (zweiFarben) "spiel_zwei" else "spiel"
@@ -42,7 +43,11 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Neue Rätsel mit zwei Farben bekommen Farbwechsler. */
-    var wechsler by mutableStateOf(speicher.getBoolean(WECHSLER, false))
+    var wechsler by mutableStateOf(speicher.getBoolean(MIT_WECHSLERN, false))
+        private set
+
+    /** Neue Rätsel mit zwei Farben bekommen Mischer. */
+    var mischer by mutableStateOf(speicher.getBoolean(MIT_MISCHERN, false))
         private set
 
     var spiel by mutableStateOf(gespeichert(zweiFarben))
@@ -93,9 +98,10 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     fun stand(zwei: Boolean): Spiel? = if (zwei == zweiFarben) spiel else gespeichert(zwei)
 
     /** Beginnt ein neues Rätsel mit der Auswahl aus "Neues Spiel". */
-    fun starten(zwei: Boolean, rund: Boolean, mitWechslern: Boolean, breite: Int, hoehe: Int) {
+    fun starten(zwei: Boolean, rund: Boolean, mitWechslern: Boolean, mitMischern: Boolean, breite: Int, hoehe: Int) {
         rundumSetzen(rund)
         wechslerSetzen(mitWechslern)
+        mischerSetzen(mitMischern)
         modus(zwei)
         neu(breite, hoehe)
     }
@@ -123,7 +129,12 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
 
     fun wechslerSetzen(an: Boolean) {
         wechsler = an
-        speicher.edit { putBoolean(WECHSLER, an) }
+        speicher.edit { putBoolean(MIT_WECHSLERN, an) }
+    }
+
+    fun mischerSetzen(an: Boolean) {
+        mischer = an
+        speicher.edit { putBoolean(MIT_MISCHERN, an) }
     }
 
     fun neu(breite: Int, hoehe: Int) {
@@ -133,11 +144,13 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         val zwei = zweiFarben
         val rund = rundum
         val mitWechslern = wechsler
+        val mitMischern = mischer
         auftrag = viewModelScope.launch {
             val neues = withContext(Dispatchers.Default) {
                 if (zwei) {
                     GeneratorZwei.erzeuge(
                         breite, hoehe, abbrechen = { ensureActive() }, rund = rund, mitWechslern = mitWechslern,
+                        mitMischern = mitMischern,
                     )
                 } else {
                     Generator.erzeuge(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
@@ -169,14 +182,14 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Zeigt reihum die versorgten, aber falsch gedrehten Felder; gibt es keine, die nächste
-     * Stelle, an der noch etwas fehlt.
+     * Zeigt reihum falsch gedrehte Felder: erst die fixierten, dann die versorgten. Gibt es
+     * keine, die nächste Stelle, an der noch etwas fehlt.
      */
     fun tipp() {
         if (erzeugtGerade) return
         val jetzt = spiel ?: return
         if (jetzt.geloest) return
-        val falsch = jetzt.falscheStellen()
+        val falsch = jetzt.falschFixierte().ifEmpty { jetzt.falscheStellen() }
         val feld = if (falsch.isNotEmpty()) {
             // Nach dem zuletzt gezeigten weiter; ist es inzwischen richtig, wieder von vorn.
             falsch[(falsch.indexOf(zuletztFalsch) + 1) % falsch.size].also {

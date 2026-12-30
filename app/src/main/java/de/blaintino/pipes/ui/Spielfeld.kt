@@ -50,6 +50,14 @@ import de.blaintino.pipes.logik.BRUECKE_GERADE
 import de.blaintino.pipes.logik.TUERKIS
 import de.blaintino.pipes.logik.VIOLETT
 import de.blaintino.pipes.logik.istBruecke
+import de.blaintino.pipes.logik.GOLD
+import de.blaintino.pipes.logik.WECHSLER
+import de.blaintino.pipes.logik.ausgang
+import de.blaintino.pipes.logik.istMischer
+import de.blaintino.pipes.logik.drehen
+import de.blaintino.pipes.logik.gegenueber
+import de.blaintino.pipes.logik.MISCHER
+import de.blaintino.pipes.logik.RICHTUNGEN
 import de.blaintino.pipes.logik.kanalArme
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -227,6 +235,7 @@ private fun rohrfarbe(farbe: Int): Color = when (farbe) {
     0 -> Farben.rohrGetrennt
     TUERKIS -> Farben.rohrVerbunden
     VIOLETT -> Farben.rohrViolett
+    GOLD -> Farben.rohrGold
     else -> Farben.rohrKonflikt
 }
 
@@ -239,8 +248,12 @@ private fun DrawScope.zeichneKachel(spiel: Spiel, i: Int, mitte: Offset, seite: 
         zeichneBruecke(spiel, i, zustand, mitte, halb, dicke)
         return
     }
-    if (spiel.istWechsler(i)) {
+    if (spiel.art(i) == WECHSLER) {
         zeichneWechsler(spiel, i, zustand, mitte, halb, dicke)
+        return
+    }
+    if (istMischer(spiel.art(i))) {
+        zeichneMischer(spiel, i, zustand, mitte, halb, dicke)
         return
     }
     val farbe = rohrfarbe(spiel.farbe(i, 0))
@@ -280,30 +293,88 @@ private fun DrawScope.arme(mitte: Offset, maske: Int, halb: Float, farbe: Color,
 }
 
 /**
- * Farbwechsler: jeder Anschluss in seiner Farbe, in der Mitte eine Raute, halb Türkis, halb
- * Violett. Die Raute steht immer da, auch wenn noch kein Wasser ankommt.
+ * Farbwechsler: jeder Anschluss in seiner Farbe, in der Mitte eine Raute, deren Hälften zu den
+ * beiden Anschlüssen zeigen und deren Farbe tragen. Beim Bogen läuft die Trennlinie diagonal.
+ * Ohne Wasser stehen dort Türkis und Violett, damit man den Wechsler erkennt.
  */
 private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
-    for (seite in 0..1) arme(mitte, kanalArme(zustand, seite, true), halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
-    val weite = halb * 0.56f
-    val oben = mitte - Offset(0f, weite)
-    val unten = mitte + Offset(0f, weite)
-    for ((farbe, x) in listOf(Farben.rohrVerbunden to -weite, Farben.rohrViolett to weite)) {
-        val haelfte = Path().apply {
-            moveTo(oben.x, oben.y)
-            lineTo(mitte.x + x, mitte.y)
-            lineTo(unten.x, unten.y)
-            close()
+    val anschluesse = IntArray(2) { kanalArme(zustand, it, WECHSLER) }
+    for (seite in 0..1) arme(mitte, anschluesse[seite], halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
+
+    val raute = Raute(mitte, halb)
+    // Die Seite, die ohne Wasser türkis ist: beim Bogen dreht sie sich mit dem Feld mit.
+    val erste = if (drehen(anschluesse[1]) == anschluesse[0]) 1 else 0
+    for (seite in 0..1) {
+        val hier = anschluesse[seite]
+        val dort = anschluesse[1 - seite]
+        val haelfte = if (dort == gegenueber(hier)) {
+            vieleck(listOf(raute.ecke(drehen(hier)), raute.ecke(hier), raute.ecke(gegenueber(drehen(hier)))))
+        } else {
+            vieleck(listOf(
+                raute.zwischen(hier, dort),
+                raute.ecke(hier),
+                raute.ecke(gegenueber(dort)),
+                raute.zwischen(gegenueber(hier), gegenueber(dort))))
         }
-        drawPath(haelfte, farbe)
+        val farbe = spiel.farbe(i, seite)
+        drawPath(haelfte, rohrfarbe(if (farbe != 0) farbe else if (seite == erste) TUERKIS else VIOLETT))
     }
-    val rand = Path().apply {
-        moveTo(oben.x, oben.y)
-        lineTo(mitte.x + weite, mitte.y)
-        lineTo(unten.x, unten.y)
-        lineTo(mitte.x - weite, mitte.y)
-        close()
+    rautenrand(raute, halb)
+}
+
+/**
+ * Mischer: eine Raute wie beim Wechsler. An der Spitze zum Ausgang sitzt ein kleines goldenes
+ * Viereck; den Rest teilen sich die beiden gegenüberliegenden Eingänge in der Mitte. Ohne Wasser
+ * bleiben sie hell, denn welcher Türkis und welcher Violett bekommt, ist gleich.
+ */
+private fun DrawScope.zeichneMischer(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
+    for (kanal in 0..2) arme(mitte, kanalArme(zustand, kanal, MISCHER), halb, rohrfarbe(spiel.farbe(i, kanal)), dicke)
+
+    val raute = Raute(mitte, halb)
+    val aus = ausgang(zustand)
+    val trennung = Stroke(halb * 0.08f)
+    fun feld(flaeche: Path, farbe: Color) {
+        drawPath(flaeche, farbe)
+        drawPath(flaeche, Farben.hintergrund, style = trennung)
     }
+    for (kanal in 1..2) {
+        val hier = kanalArme(zustand, kanal, MISCHER)
+        val farbe = spiel.farbe(i, kanal)
+        feld(
+            vieleck(listOf(mitte, raute.zwischen(aus, hier), raute.ecke(hier), raute.ecke(gegenueber(aus)))),
+            if (farbe != 0) rohrfarbe(farbe) else Farben.schriftLeise,
+        )
+    }
+    val links = drehen(aus)
+    feld(
+        vieleck(listOf(mitte, raute.zwischen(aus, links), raute.ecke(aus), raute.zwischen(aus, gegenueber(links)))),
+        Farben.rohrGold,
+    )
+    rautenrand(raute, halb)
+}
+
+/** Die Ecken der Raute in der Kachelmitte, nach Himmelsrichtungen benannt. */
+private class Raute(val mitte: Offset, halb: Float) {
+    private val weite = halb * 0.6f
+
+    fun ecke(richtung: Int): Offset = mitte + when (richtung) {
+        NORD -> Offset(0f, -weite)
+        OST -> Offset(weite, 0f)
+        SUED -> Offset(0f, weite)
+        else -> Offset(-weite, 0f)
+    }
+
+    /** Die Mitte der Kante zwischen zwei benachbarten Ecken. */
+    fun zwischen(a: Int, b: Int): Offset = (ecke(a) + ecke(b)) / 2f
+}
+
+private fun vieleck(punkte: List<Offset>): Path = Path().apply {
+    punkte.forEachIndexed { k, punkt -> if (k == 0) moveTo(punkt.x, punkt.y) else lineTo(punkt.x, punkt.y) }
+    close()
+}
+
+private fun DrawScope.rautenrand(raute: Raute, halb: Float) {
+    val rand = vieleck(listOf(raute.ecke(NORD), raute.ecke(OST), raute.ecke(SUED), raute.ecke(WEST)))
     drawPath(rand, Color.White, style = Stroke(halb * 0.1f, join = StrokeJoin.Round))
 }
 

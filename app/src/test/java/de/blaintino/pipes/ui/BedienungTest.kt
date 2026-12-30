@@ -56,6 +56,7 @@ class BedienungTest {
             modell.modus(false)
             modell.rundumSetzen(false)
             modell.wechslerSetzen(false)
+            modell.mischerSetzen(false)
             modell.neu(5, 5)
         }
         warten(5)
@@ -113,7 +114,7 @@ class BedienungTest {
             spiel.quellfelder(),
             IntArray(spiel.anzahl) { spiel.tank(it) },
             spiel.rundum,
-            spiel.wechslerfelder(),
+            spiel.artfelder(),
         )
         assertTrue(loeser.loesen())
         val ziel = loeser.loesung()!!
@@ -335,6 +336,19 @@ class BedienungTest {
         bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
         regel.waitForIdle()
         assertTrue(spiel.hatWechsler)
+        selbstLoesen()
+        assertTrue(spiel.geloest)
+    }
+
+    @Test
+    fun mischerWaehlenUndLoesen() {
+        menue()
+        klick("Zwei Farben")
+        klick("Mischer")
+        klick("Starten")
+        bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
+        regel.waitForIdle()
+        assertTrue(spiel.hatMischer)
         selbstLoesen()
         assertTrue(spiel.geloest)
     }
