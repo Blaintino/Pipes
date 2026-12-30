@@ -54,6 +54,9 @@ import de.blaintino.pipes.logik.GOLD
 import de.blaintino.pipes.logik.WECHSLER
 import de.blaintino.pipes.logik.ausgang
 import de.blaintino.pipes.logik.istMischer
+import de.blaintino.pipes.logik.drehen
+import de.blaintino.pipes.logik.gegenueber
+import de.blaintino.pipes.logik.RICHTUNGEN
 import de.blaintino.pipes.logik.kanalArme
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -289,30 +292,42 @@ private fun DrawScope.arme(mitte: Offset, maske: Int, halb: Float, farbe: Color,
 }
 
 /**
- * Farbwechsler: jeder Anschluss in seiner Farbe, in der Mitte eine Raute, halb Türkis, halb
- * Violett. Die Raute steht immer da, auch wenn noch kein Wasser ankommt.
+ * Farbwechsler: jeder Anschluss in seiner Farbe, in der Mitte eine Raute, deren Hälften zu den
+ * beiden Anschlüssen zeigen und deren Farbe tragen. Beim Bogen läuft die Trennlinie diagonal.
+ * Ohne Wasser stehen dort Türkis und Violett, damit man den Wechsler erkennt.
  */
 private fun DrawScope.zeichneWechsler(spiel: Spiel, i: Int, zustand: Int, mitte: Offset, halb: Float, dicke: Float) {
-    for (seite in 0..1) arme(mitte, kanalArme(zustand, seite, WECHSLER), halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
+    val anschluesse = IntArray(2) { kanalArme(zustand, it, WECHSLER) }
+    for (seite in 0..1) arme(mitte, anschluesse[seite], halb, rohrfarbe(spiel.farbe(i, seite)), dicke)
+
     val weite = halb * 0.56f
-    val oben = mitte - Offset(0f, weite)
-    val unten = mitte + Offset(0f, weite)
-    for ((farbe, x) in listOf(Farben.rohrVerbunden to -weite, Farben.rohrViolett to weite)) {
-        val haelfte = Path().apply {
-            moveTo(oben.x, oben.y)
-            lineTo(mitte.x + x, mitte.y)
-            lineTo(unten.x, unten.y)
-            close()
-        }
-        drawPath(haelfte, farbe)
+    fun ecke(richtung: Int) = mitte + when (richtung) {
+        NORD -> Offset(0f, -weite)
+        OST -> Offset(weite, 0f)
+        SUED -> Offset(0f, weite)
+        else -> Offset(-weite, 0f)
     }
-    val rand = Path().apply {
-        moveTo(oben.x, oben.y)
-        lineTo(mitte.x + weite, mitte.y)
-        lineTo(unten.x, unten.y)
-        lineTo(mitte.x - weite, mitte.y)
+    fun zwischen(a: Int, b: Int) = (ecke(a) + ecke(b)) / 2f
+    fun vieleck(punkte: List<Offset>) = Path().apply {
+        moveTo(punkte[0].x, punkte[0].y)
+        for (k in 1 until punkte.size) lineTo(punkte[k].x, punkte[k].y)
         close()
     }
+
+    // Die Seite, die ohne Wasser türkis ist: beim Bogen dreht sie sich mit dem Feld mit.
+    val erste = if (drehen(anschluesse[1]) == anschluesse[0]) 1 else 0
+    for (seite in 0..1) {
+        val hier = anschluesse[seite]
+        val dort = anschluesse[1 - seite]
+        val haelfte = if (dort == gegenueber(hier)) {
+            vieleck(listOf(ecke(drehen(hier)), ecke(hier), ecke(gegenueber(drehen(hier)))))
+        } else {
+            vieleck(listOf(zwischen(hier, dort), ecke(hier), ecke(gegenueber(dort)), zwischen(gegenueber(hier), gegenueber(dort))))
+        }
+        val farbe = spiel.farbe(i, seite)
+        drawPath(haelfte, rohrfarbe(if (farbe != 0) farbe else if (seite == erste) TUERKIS else VIOLETT))
+    }
+    val rand = vieleck(RICHTUNGEN.map(::ecke))
     drawPath(rand, Color.White, style = Stroke(halb * 0.1f, join = StrokeJoin.Round))
 }
 

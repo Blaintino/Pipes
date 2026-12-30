@@ -36,8 +36,8 @@ wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 - **Mischer** (Schalter unter „Neues Spiel“, ab 5×5): Kachel mit goldenem Ring und Pfeil. Kommt an den
   beiden Eingängen einmal Türkis und einmal Violett an, fließt am Pfeil Gold in ein eigenes Netz.
   Ein Farbwechsler lässt Gold unverändert.
-- **Farbwechsler** (Schalter unter „Neues Spiel“): Rohrstück mit zweifarbiger Raute. Hinter ihm fließt die
-  andere Farbe, in beide Richtungen; zwei hintereinander heben sich auf.
+- **Farbwechsler** (Schalter unter „Neues Spiel“): Rohrstück mit zweifarbiger Raute, deren Hälften zu den beiden
+  Anschlüssen zeigen. Hinter ihm fließt die andere Farbe, in beide Richtungen; zwei hintereinander heben sich auf.
 
 Die Tanks sind zum Lösen nötig: Ohne ihre Farben bliebe auf quadratischen Feldern ab 9×9 ein großer Teil
 (rund 20 bis 40 %) offen. Auf sehr schmalen Feldern spielt die Farbe kaum eine Rolle. Sehr große Felder
