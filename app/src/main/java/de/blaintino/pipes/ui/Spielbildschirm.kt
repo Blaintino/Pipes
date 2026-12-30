@@ -62,6 +62,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
     val spiel = modell.spiel
     var menueOffen by rememberSaveable { mutableStateOf(false) }
     var eigeneOffen by rememberSaveable { mutableStateOf(false) }
+    var anleitungOffen by rememberSaveable { mutableStateOf(false) }
     var wahl by remember { mutableStateOf(Wahl(false, false, false, false, 15, 15)) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var gehalten by remember { mutableStateOf(false) }
@@ -69,7 +70,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var beimHaltenBenutzt by remember { mutableStateOf(false) }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
-    val verdeckt = menueOffen || eigeneOffen || nachfrage != null
+    val verdeckt = menueOffen || eigeneOffen || anleitungOffen || nachfrage != null
     LaunchedEffect(verdeckt) { modell.spielfeldVerdeckt(verdeckt) }
 
     // Vor dem Verwerfen eines begonnenen Rätsels nachfragen.
@@ -232,8 +233,13 @@ fun Spielbildschirm(modell: SpielViewModel) {
                 } else {
                     null
                 },
+                anleitung = { anleitungOffen = true },
                 schliessen = { menueOffen = false },
             )
+        }
+        if (anleitungOffen) {
+            BackHandler { anleitungOffen = false }
+            Anleitung { anleitungOffen = false }
         }
     }
 

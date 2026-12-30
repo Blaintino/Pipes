@@ -24,6 +24,8 @@ Bevor ein begonnenes Rätsel verworfen wird, fragt die App nach.
 Wer ein Rätsel selbst löst, sieht eine Gewinnanzeige mit Spielzeit und Zügen (nach „Ansehen“ holt ein Tipp
 auf „Gelöst!“ sie zurück). Die Uhr läuft nur, solange die App im Vordergrund ist und das Spielfeld frei liegt.
 
+Eine Anleitung steht in der App unter „Neues Spiel“ → „Anleitung“.
+
 ## Modus „Zwei Farben“
 
 Gewählt wird der Modus unter „Neues Spiel“; jeder Modus behält sein eigenes Rätsel samt Zeit. Es gibt zwei

@@ -59,6 +59,7 @@ fun NeuesSpiel(
     starten: () -> Unit,
     weiterspielen: (() -> Unit)?,
     loesungZeigen: (() -> Unit)?,
+    anleitung: () -> Unit,
     schliessen: () -> Unit,
 ) {
     Box(
@@ -82,7 +83,12 @@ fun NeuesSpiel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Neues Spiel", color = Farben.schrift, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Neues Spiel", color = Farben.schrift, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = anleitung, modifier = Modifier.align(Alignment.CenterEnd)) {
+                    Text("Anleitung", color = Farben.rohrVerbunden, fontSize = 15.sp)
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Klassisch", !wahl.zweiFarben, Modifier.weight(1f)) { waehlen(wahl.copy(zweiFarben = false)) }
                 Chip("Zwei Farben", wahl.zweiFarben, Modifier.weight(1f)) { waehlen(wahl.copy(zweiFarben = true)) }

@@ -354,6 +354,17 @@ class BedienungTest {
     }
 
     @Test
+    fun anleitungOeffnenUndZurueckInsMenue() {
+        menue()
+        klick("Anleitung")
+        regel.onNodeWithTag("anleitung").assertExists()
+        regel.onNodeWithText("Mischer").assertExists()
+        klick("Zurück")
+        regel.onNodeWithTag("anleitung").assertDoesNotExist()
+        regel.onNodeWithText("Starten").assertExists()
+    }
+
+    @Test
     fun antippenDreht() {
         val vorher = spiel.zustand(7)
         val punkt = ort(7)
