@@ -32,14 +32,17 @@ Gewählt wird der Modus unter „Neues Spiel“; jeder Modus behält sein eigene
 Quellen, Türkis und Violett, die bei jedem neuen Rätsel an anderen Stellen sitzen. Jede Leitung gehört zu genau einer, beide dürfen sich nicht berühren (sonst
 wird das Netz rot), Ringe und offene Anschlüsse bleiben verboten.
 
+Jedes Rätsel hat Farbtanks und dazu zufällig zwei der drei Bausteine Brücke, Farbwechsler und Mischer
+(unter 5×5 ohne Mischer).
+
+- **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
 - **Brücke:** zwei getrennte Leitungen in einer Kachel, als Kreuzung (Drehen ändert nichts) oder als
   Doppelbogen (zwei Stellungen).
-- **Farbtank:** Endstück mit Farbring, das genau mit dieser Farbe gefüllt werden muss.
-- **Mischer** (Schalter unter „Neues Spiel“, ab 5×5): Raute mit kleinem goldenem Viereck am Ausgang, die Eingänge liegen sich gegenüber. Kommt an den
-  beiden Eingängen einmal Türkis und einmal Violett an, fließt dort Gold in ein eigenes Netz.
+- **Farbwechsler:** Rohrstück mit zweifarbiger Raute, deren Hälften zu den beiden Anschlüssen zeigen.
+  Hinter ihm fließt die andere Farbe, in beide Richtungen; zwei hintereinander heben sich auf.
+- **Mischer:** Raute mit kleinem goldenem Viereck am Ausgang, die Eingänge liegen sich gegenüber. Kommt an
+  den beiden Eingängen einmal Türkis und einmal Violett an, fließt dort Gold in ein eigenes Netz.
   Ein Farbwechsler lässt Gold unverändert; in neuen Rätseln steht deshalb keiner in einem goldenen Netz.
-- **Farbwechsler** (Schalter unter „Neues Spiel“): Rohrstück mit zweifarbiger Raute, deren Hälften zu den beiden
-  Anschlüssen zeigen. Hinter ihm fließt die andere Farbe, in beide Richtungen; zwei hintereinander heben sich auf.
 
 Die Tanks sind zum Lösen nötig: Ohne ihre Farben bliebe auf quadratischen Feldern ab 9×9 ein großer Teil
 (rund 20 bis 40 %) offen. Auf sehr schmalen Feldern spielt die Farbe kaum eine Rolle. Sehr große Felder

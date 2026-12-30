@@ -63,7 +63,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var menueOffen by rememberSaveable { mutableStateOf(false) }
     var eigeneOffen by rememberSaveable { mutableStateOf(false) }
     var anleitungOffen by rememberSaveable { mutableStateOf(false) }
-    var wahl by remember { mutableStateOf(Wahl(false, false, false, false, 15, 15)) }
+    var wahl by remember { mutableStateOf(Wahl(false, false, 15, 15)) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var gehalten by remember { mutableStateOf(false) }
     // Wurde während des Haltens ein Feld angetippt, war der Druck kein Umschalten.
@@ -80,7 +80,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
 
     fun menueOeffnen() {
         // Vorausgewählt ist, was gerade gespielt wird.
-        wahl = Wahl(modell.zweiFarben, modell.rundum, modell.wechsler, modell.mischer, spiel?.breite ?: 15, spiel?.hoehe ?: 15)
+        wahl = Wahl(modell.zweiFarben, modell.rundum, spiel?.breite ?: 15, spiel?.hoehe ?: 15)
         menueOffen = true
     }
 
@@ -212,7 +212,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     val w = wahl
                     verwerfen(modell.stand(w.zweiFarben)) {
                         menueOffen = false
-                        modell.starten(w.zweiFarben, w.rundum, w.wechsler, w.mischer, w.breite, w.hoehe)
+                        modell.starten(w.zweiFarben, w.rundum, w.breite, w.hoehe)
                     }
                 },
                 weiterspielen = if (laufend != null && !laufend.geloest) {

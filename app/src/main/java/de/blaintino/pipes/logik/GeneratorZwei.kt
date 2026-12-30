@@ -13,6 +13,29 @@ import kotlin.random.Random
  * versorgt" (Drehen ändert die Zahl der Anschlüsse nicht). Farbwissen steckt nur in den Tanks.
  */
 object GeneratorZwei {
+    /**
+     * Die Bausteine eines Rätsels neben den Farbtanks, die immer dabei sind. Jedes neue Rätsel
+     * bekommt zwei der drei.
+     */
+    enum class Bausteine(val bruecken: Boolean, val wechsler: Boolean, val mischer: Boolean) {
+        BRUECKE_WECHSLER(true, true, false),
+        BRUECKE_MISCHER(true, false, true),
+        WECHSLER_MISCHER(false, true, true),
+    }
+
+    /** Ein Rätsel mit zufällig gewählten Bausteinen. */
+    fun erzeugeGemischt(
+        breite: Int,
+        hoehe: Int,
+        zufall: Random = Random.Default,
+        abbrechen: () -> Unit = {},
+        rund: Boolean = false,
+    ): Spiel {
+        // Unter 5×5 passt kein Mischer, dort bliebe von manchen Paaren nur ein Baustein oder keiner.
+        val wahl = if (minOf(breite, hoehe) < 5) Bausteine.BRUECKE_WECHSLER else Bausteine.entries.random(zufall)
+        return erzeuge(breite, hoehe, zufall, abbrechen, rund, wahl.wechsler, wahl.mischer, wahl.bruecken)
+    }
+
     private const val MAX_RUNDEN = 300
     // Beim Umbauen gehen etwa die Hälfte wieder verloren, übrig bleiben rund 3 %.
     private const val ANTEIL_BRUECKEN = 0.06
@@ -46,6 +69,7 @@ object GeneratorZwei {
         rund: Boolean = false,
         mitWechslern: Boolean = false,
         mitMischern: Boolean = false,
+        mitBruecken: Boolean = true,
     ): Spiel {
         require(breite in MIN_SEITE..MAX_SEITE && hoehe in MIN_SEITE..MAX_SEITE)
         var zahlMischer = if (mitMischern) anzahlMischer(breite, hoehe) else 0
@@ -58,7 +82,7 @@ object GeneratorZwei {
             }
             val quellen = zufallsQuellen(breite, hoehe, rund, zufall)
             val wald = Wald(breite, hoehe, quellen, zufall, rund)
-            if (!wald.wachsen(zahlMischer)) continue
+            if (!wald.wachsen(zahlMischer, mitBruecken)) continue
             if (zahlMischer > 0 && wald.goldAnteil() < MINDESTGOLD) continue
             val zahlWechsler = if (mitWechslern) (breite * hoehe * ANTEIL_WECHSLER).toInt().coerceAtLeast(1) else 0
             wald.wechslerSetzen(zahlWechsler)
@@ -245,7 +269,7 @@ object GeneratorZwei {
          * Setzt Mischer und führt zu ihren Eingängen je einen Weg von Türkis und Violett, legt
          * Brücken und lässt dann die Bäume wachsen. False, wenn dabei etwas nicht aufgeht.
          */
-        fun wachsen(zahlMischer: Int): Boolean {
+        fun wachsen(zahlMischer: Int, mitBruecken: Boolean): Boolean {
             val eltern = IntArray(anzahl * KANAELE) { it }
             val quelle = BooleanArray(anzahl * KANAELE)
             for (q in quellen) quelle[q * KANAELE] = true
@@ -334,7 +358,7 @@ object GeneratorZwei {
             }
             if (rest > 0) return false
 
-            var uebrig = if (breite < 5 || hoehe < 5) 0 else (anzahl * (if (zahlMischer > 0) ANTEIL_BRUECKEN_MISCHER else ANTEIL_BRUECKEN)).toInt().coerceAtLeast(1)
+            var uebrig = if (!mitBruecken || breite < 5 || hoehe < 5) 0 else (anzahl * (if (zahlMischer > 0) ANTEIL_BRUECKEN_MISCHER else ANTEIL_BRUECKEN)).toInt().coerceAtLeast(1)
             // Brücken liegen im Inneren, nicht auf oder direkt neben einer Quelle oder Brücke.
             val innen = (0 until anzahl).filter { i -> RICHTUNGEN.all { nachbar(i, it, breite, hoehe, rund) >= 0 } }
             for (i in innen.shuffled(zufall)) {

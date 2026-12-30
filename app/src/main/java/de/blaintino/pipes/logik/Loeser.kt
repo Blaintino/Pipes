@@ -273,9 +273,43 @@ class Loeser(
         }
     }
 
+    /** Streicht Stellungen eines Doppelbogens, die einen Ring, zwei Quellen oder zwei Farben verbänden. */
+    private fun pruefeBoegen() {
+        for (i in 0 until anzahl) {
+            if (widerspruch) return
+            if (moeglich[i] != BOEGEN) continue
+            for (z in intArrayOf(BRUECKE_NO, BRUECKE_OS)) {
+                if (moeglich[i] and (1 shl z) != 0 && bogenVerboten(i, z)) einschraenken(i, (1 shl z).inv())
+            }
+        }
+    }
+
+    private fun bogenVerboten(i: Int, z: Int): Boolean {
+        // Probeweises Zusammenlegen der (höchstens vier) Netze an den Anschlüssen.
+        val neu = HashMap<Int, Int>()
+        val quelle = HashMap<Int, Boolean>()
+        fun finde(w: Int): Int = neu[w]?.let(::finde) ?: w
+        fun hat(w: Int) = quelle[w] ?: hatQuelle[w]
+        for (kanal in 0..1) {
+            val enden = RICHTUNGEN.filter { kanalArme(z, kanal) and it != 0 }.map { r ->
+                val j = nachbar(i, r, breite, hoehe, rund)
+                knoten(j, gegenueber(r))
+            }
+            val (x, y) = enden
+            if (x < 0 || y < 0) continue
+            val a = finde(wurzel(x))
+            val b = finde(wurzel(y))
+            if (a == b || (hat(a) && hat(b)) || farbkonflikt(x, y)) return true
+            quelle[a] = hat(a) || hat(b)
+            neu[b] = a
+        }
+        return false
+    }
+
     /** Verbietet Ringe und Farbkontakt und erzwingt den letzten Ausgang einer Teilgruppe. */
     private fun pruefeZusammenhang() {
         pruefeMischer()
+        pruefeBoegen()
         if (laenge > 0 || widerspruch) return
         val ausgaenge = IntArray(anzahl * KANAELE)
         val ausgangFeld = IntArray(anzahl * KANAELE)

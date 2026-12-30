@@ -55,8 +55,6 @@ class BedienungTest {
         regel.runOnUiThread {
             modell.modus(false)
             modell.rundumSetzen(false)
-            modell.wechslerSetzen(false)
-            modell.mischerSetzen(false)
             modell.neu(5, 5)
         }
         warten(5)
@@ -327,28 +325,15 @@ class BedienungTest {
     }
 
     @Test
-    fun farbwechslerNurBeiZweiFarbenWaehlbar() {
+    fun zweiFarbenWuerfeltDieBausteine() {
         menue()
+        klick("Zwei Farben")
         regel.onNodeWithText("Farbwechsler").assertDoesNotExist()
-        klick("Zwei Farben")
-        klick("Farbwechsler")
+        regel.onNodeWithText("Mischer").assertDoesNotExist()
         klick("Starten")
         bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
         regel.waitForIdle()
-        assertTrue(spiel.hatWechsler)
-        selbstLoesen()
-        assertTrue(spiel.geloest)
-    }
-
-    @Test
-    fun mischerWaehlenUndLoesen() {
-        menue()
-        klick("Zwei Farben")
-        klick("Mischer")
-        klick("Starten")
-        bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
-        regel.waitForIdle()
-        assertTrue(spiel.hatMischer)
+        assertTrue(spiel.hatWechsler || spiel.hatMischer)
         selbstLoesen()
         assertTrue(spiel.geloest)
     }

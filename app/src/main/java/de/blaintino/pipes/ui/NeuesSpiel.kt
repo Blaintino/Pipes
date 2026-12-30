@@ -41,8 +41,6 @@ private val SCHNELLWAHL = listOf(5, 9, 15, 25)
 data class Wahl(
     val zweiFarben: Boolean,
     val rundum: Boolean,
-    val wechsler: Boolean,
-    val mischer: Boolean,
     val breite: Int,
     val hoehe: Int,
 )
@@ -105,14 +103,6 @@ fun NeuesSpiel(
             }
             // Kein dritter Modus, sondern Zusätze: deshalb abgesetzt und als Schalter.
             Zusatz("Rundum", "Feld ohne Rand, für beide Modi", wahl.rundum) { waehlen(wahl.copy(rundum = it)) }
-            if (wahl.zweiFarben) {
-                Zusatz("Farbwechsler", "Tauscht Türkis und Violett, nur bei Zwei Farben", wahl.wechsler) {
-                    waehlen(wahl.copy(wechsler = it))
-                }
-                Zusatz("Mischer", "Aus Türkis und Violett wird Gold, ab 5×5", wahl.mischer) {
-                    waehlen(wahl.copy(mischer = it))
-                }
-            }
             Button(onClick = starten, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Starten", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }

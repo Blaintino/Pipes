@@ -288,6 +288,28 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun jedesGemischteRaetselHatZweiBausteine() {
+        val zufall = Random(41)
+        val gesehen = HashMap<String, Int>()
+        var boegen = 0
+        for (rund in listOf(false, true)) repeat(60) {
+            val spiel = GeneratorZwei.erzeugeGemischt(9, 9, zufall, rund = rund)
+            val felder = 0 until spiel.anzahl
+            val bruecke = felder.any { istBruecke(spiel.zustand(it)) }
+            boegen += felder.count { spiel.zustand(it) == BRUECKE_NO || spiel.zustand(it) == BRUECKE_OS }
+            val paar = listOfNotNull("B".takeIf { bruecke }, "W".takeIf { spiel.hatWechsler }, "M".takeIf { spiel.hatMischer })
+            gesehen.merge(paar.joinToString(""), 1, Int::plus)
+            assertTrue(felder.any { spiel.tank(it) != 0 })
+            val loeser = spiel.loeser()
+            assertTrue(loeser.loesen())
+            assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
+        }
+        println("Paare: $gesehen, Doppelbögen: $boegen")
+        assertEquals(setOf("BW", "BM", "WM"), gesehen.keys)
+        assertTrue(boegen > 0)
+    }
+
+    @Test
     fun wechslerAmRandBringenDieErzeugungNichtZumAbsturz() {
         val zufall = Random(8)
         repeat(300) { GeneratorZwei.erzeuge(4, 4, zufall, mitWechslern = true) }

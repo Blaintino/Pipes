@@ -21,8 +21,6 @@ import kotlinx.coroutines.withContext
 
 private const val MODUS = "zwei_farben"
 private const val RUNDUM = "rundum"
-private const val MIT_WECHSLERN = "wechsler"
-private const val MIT_MISCHERN = "mischer"
 
 /** Jeder Modus behält sein eigenes laufendes Rätsel. */
 private fun schluessel(zweiFarben: Boolean) = if (zweiFarben) "spiel_zwei" else "spiel"
@@ -40,14 +38,6 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Neue Rätsel haben keinen Rand. */
     var rundum by mutableStateOf(speicher.getBoolean(RUNDUM, false))
-        private set
-
-    /** Neue Rätsel mit zwei Farben bekommen Farbwechsler. */
-    var wechsler by mutableStateOf(speicher.getBoolean(MIT_WECHSLERN, false))
-        private set
-
-    /** Neue Rätsel mit zwei Farben bekommen Mischer. */
-    var mischer by mutableStateOf(speicher.getBoolean(MIT_MISCHERN, false))
         private set
 
     var spiel by mutableStateOf(gespeichert(zweiFarben))
@@ -98,10 +88,8 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
     fun stand(zwei: Boolean): Spiel? = if (zwei == zweiFarben) spiel else gespeichert(zwei)
 
     /** Beginnt ein neues Rätsel mit der Auswahl aus "Neues Spiel". */
-    fun starten(zwei: Boolean, rund: Boolean, mitWechslern: Boolean, mitMischern: Boolean, breite: Int, hoehe: Int) {
+    fun starten(zwei: Boolean, rund: Boolean, breite: Int, hoehe: Int) {
         rundumSetzen(rund)
-        wechslerSetzen(mitWechslern)
-        mischerSetzen(mitMischern)
         modus(zwei)
         neu(breite, hoehe)
     }
@@ -127,31 +115,16 @@ class SpielViewModel(app: Application) : AndroidViewModel(app) {
         speicher.edit { putBoolean(RUNDUM, rundum) }
     }
 
-    fun wechslerSetzen(an: Boolean) {
-        wechsler = an
-        speicher.edit { putBoolean(MIT_WECHSLERN, an) }
-    }
-
-    fun mischerSetzen(an: Boolean) {
-        mischer = an
-        speicher.edit { putBoolean(MIT_MISCHERN, an) }
-    }
-
     fun neu(breite: Int, hoehe: Int) {
         auftrag?.cancel()
         erzeugtGerade = true
         uhrStellen()
         val zwei = zweiFarben
         val rund = rundum
-        val mitWechslern = wechsler
-        val mitMischern = mischer
         auftrag = viewModelScope.launch {
             val neues = withContext(Dispatchers.Default) {
                 if (zwei) {
-                    GeneratorZwei.erzeuge(
-                        breite, hoehe, abbrechen = { ensureActive() }, rund = rund, mitWechslern = mitWechslern,
-                        mitMischern = mitMischern,
-                    )
+                    GeneratorZwei.erzeugeGemischt(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
                 } else {
                     Generator.erzeuge(breite, hoehe, abbrechen = { ensureActive() }, rund = rund)
                 }

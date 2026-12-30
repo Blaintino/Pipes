@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.blaintino.pipes.logik.BRUECKE_GERADE
+import de.blaintino.pipes.logik.BRUECKE_NO
 import de.blaintino.pipes.logik.GOLD
 import de.blaintino.pipes.logik.MISCHER
 import de.blaintino.pipes.logik.NORD
@@ -86,7 +87,7 @@ private fun ColumnScope.Inhalt() {
             "liegt. Fixierte Felder sind braun hinterlegt und drehen sich nicht.",
     )
     Punkt("Ansicht", "Ziehen verschiebt, zwei Finger zoomen.")
-    Punkt("Neues Spiel", "Modus, Größe und Zusätze wählen. Dort steht auch „Lösung zeigen“.")
+    Punkt("Neues Spiel", "Modus, Größe und „Rundum“ wählen. Dort steht auch „Lösung zeigen“.")
 
     Abschnitt("Tipp")
     Absatz(
@@ -101,14 +102,23 @@ private fun ColumnScope.Inhalt() {
         "Zwei Quellen, Türkis und Violett, speisen getrennte Netze. Die Farben dürfen sich nicht " +
             "berühren, sonst wird das Netz rot.",
     )
-    Beispiel(
-        remember { beispielBruecke() }, 3, 3,
-        "Brücke: zwei getrennte Leitungen in einem Feld, als Kreuzung wie hier oder als zwei Bögen.",
+    Absatz(
+        "Jedes Rätsel hat Farbtanks und dazu zufällig zwei der drei Bausteine Brücke, Farbwechsler " +
+            "und Mischer. Unter 5×5 gibt es keinen Mischer.",
     )
     Beispiel(remember { beispielTank() }, 3, 1, "Farbtank: Das Endstück mit Ring braucht genau diese Farbe. Gefüllt ist es richtig.")
 
+    Abschnitt("Brücke")
+    Beispiel(
+        remember { beispielBruecke() }, 3, 3,
+        "Zwei getrennte Leitungen in einem Feld. An der Kreuzung gibt es nichts zu drehen.",
+    )
+    Beispiel(
+        remember { beispielDoppelbogen() }, 3, 3,
+        "Der Doppelbogen hat zwei Stellungen: Antippen ändert, welche Seiten verbunden sind.",
+    )
+
     Abschnitt("Farbwechsler")
-    Absatz("Zusatz bei „Zwei Farben“.")
     Beispiel(
         remember { beispielWechsler() }, 3, 1,
         "Hinter der Raute fließt die andere Farbe, in beide Richtungen. Zwei hintereinander heben " +
@@ -116,7 +126,6 @@ private fun ColumnScope.Inhalt() {
     )
 
     Abschnitt("Mischer")
-    Absatz("Zusatz bei „Zwei Farben“, ab 5×5.")
     Beispiel(
         remember { beispielMischer() }, 3, 2,
         "Bekommt er an den beiden gegenüberliegenden Eingängen einmal Türkis und einmal Violett, " +
@@ -179,6 +188,12 @@ private fun beispiel(
 // Türkis läuft waagerecht, Violett senkrecht über dieselbe Kreuzung.
 private fun beispielBruecke() = beispiel(
     listOf(OST, SUED, WEST, OST, BRUECKE_GERADE, WEST, OST, NORD, WEST),
+    intArrayOf(3, 1),
+)
+
+// Türkis biegt nach unten ab, Violett nach rechts.
+private fun beispielDoppelbogen() = beispiel(
+    listOf(OST, SUED, WEST, OST, BRUECKE_NO, WEST, OST, NORD, WEST),
     intArrayOf(3, 1),
 )
 
