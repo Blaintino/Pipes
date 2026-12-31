@@ -83,8 +83,8 @@ private fun ColumnScope.Inhalt() {
     Punkt("Drehen", "Feld antippen, es dreht sich im Uhrzeigersinn.")
     Punkt(
         "Fixieren",
-        "„Fixieren: an/aus“ schaltet um. „Halten zum Fixieren“ gilt nur, solange dein Finger darauf " +
-            "liegt. Fixierte Felder sind braun hinterlegt und drehen sich nicht.",
+        "Einen Finger ruhig auf dem Spielfeld halten und mit einem zweiten Felder antippen. Oder " +
+            "„Fixieren: an/aus“ umschalten. Fixierte Felder sind braun hinterlegt und drehen sich nicht.",
     )
     Punkt("Ansicht", "Ziehen verschiebt, zwei Finger zoomen.")
     Punkt("Neues Spiel", "Modus, Größe und „Rundum“ wählen. Dort stehen auch „Lösung zeigen“ und „Neustart“, das dasselbe Rätsel von vorn beginnt.")

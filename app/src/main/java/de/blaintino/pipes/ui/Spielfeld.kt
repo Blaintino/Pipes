@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,14 +69,15 @@ import kotlin.math.roundToInt
 
 /**
  * Das Spielfeld auf einer Canvas. Antippen meldet [antippen], Ziehen verschiebt, zwei Finger zoomen.
- * Fixiert wird, wenn [wirdGehalten] zutrifft (Fixieren-Knopf) oder mit der rechten Maustaste.
+ * Fixiert wird, wenn [fixierenAn] zutrifft (Fixieren-Knopf), mit der rechten Maustaste oder durch
+ * Antippen mit einem zweiten Finger, während der erste ruhig liegt.
  */
 @Composable
 fun Spielfeld(
     spiel: Spiel,
     ansicht: Ansicht?,
     ansichtSetzen: (Ansicht) -> Unit,
-    wirdGehalten: () -> Boolean,
+    fixierenAn: () -> Boolean,
     antippen: (feld: Int, fixieren: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     /** Sprung zu einem Feld (rot, wenn es falsch steht); danach meldet sich [sprungBeendet]. */
@@ -96,7 +99,7 @@ fun Spielfeld(
     val aktRechner by rememberUpdatedState(rechner)
     val aktSicht by rememberUpdatedState(sicht)
     val aktSetzen by rememberUpdatedState(ansichtSetzen)
-    val aktGehalten by rememberUpdatedState(wirdGehalten)
+    val aktFixieren by rememberUpdatedState(fixierenAn)
     val aktAntippen by rememberUpdatedState(antippen)
 
     // Zum gesuchten Feld springen und es kurz aufleuchten lassen.
@@ -119,13 +122,17 @@ fun Spielfeld(
             .semantics { contentDescription = "Spielfeld ${spiel.breite} mal ${spiel.hoehe}" }
             .pointerInput(Unit) {
                 val toleranz = 10.dp.toPx()
+                // Zwei Finger liegen beim Antippen weniger ruhig als einer.
+                val zoomToleranz = 16.dp.toPx()
                 awaitEachGesture {
                     val erster = awaitFirstDown(requireUnconsumed = false)
                     var rechteTaste = currentEvent.mitRechterMaustaste()
-                    val gehaltenBeimAufsetzen = aktGehalten()
                     var gezogen = false
                     var mehrereFinger = false
+                    var gezoomt = false
                     var abgebrochen = false
+                    // Wo und wann jeder weitere Finger aufgesetzt hat.
+                    val weitere = HashMap<PointerId, PointerInputChange>()
                     // Zwischen zwei Ereignissen ist die Ansicht noch nicht neu gezeichnet.
                     var lokal = aktSicht
                     while (true) {
@@ -134,25 +141,34 @@ fun Spielfeld(
                         // Schon verbraucht heißt: Das System hat die Geste abgebrochen.
                         abgebrochen = abgebrochen || ereignis.changes.any { it.isConsumed }
                         val unten = ereignis.changes.filter { it.pressed }
+                        for (finger in unten) {
+                            if (finger.id != erster.id) weitere.getOrPut(finger.id) { finger }
+                        }
                         val r = aktRechner
                         val alt = lokal
                         var neu = alt
                         if (unten.size >= 2) {
                             mehrereFinger = true
-                            if (r != null && alt != null) {
+                            // Erst wenn sich ein Finger bewegt, ist es Zoomen und kein Antippen.
+                            gezoomt = gezoomt || unten.any {
+                                val start = if (it.id == erster.id) erster else weitere.getValue(it.id)
+                                (it.position - start.position).getDistance() > zoomToleranz
+                            }
+                            if (gezoomt && r != null && alt != null) {
                                 val mitte = ereignis.calculateCentroid()
                                 val schub = ereignis.calculatePan()
-                                val gezoomt = r.gezoomt(alt, ereignis.calculateZoom(), mitte.x, mitte.y)
-                                neu = r.verschoben(gezoomt, schub.x, schub.y)
+                                val naeher = r.gezoomt(alt, ereignis.calculateZoom(), mitte.x, mitte.y)
+                                neu = r.verschoben(naeher, schub.x, schub.y)
                             }
                         } else if (unten.size == 1) {
                             val finger = unten.first()
                             if (finger.id == erster.id &&
-                                (finger.position - erster.position).getDistance() > toleranz
+                                (finger.position - erster.position).getDistance() >
+                                if (mehrereFinger) zoomToleranz else toleranz
                             ) {
                                 gezogen = true
                             }
-                            if ((gezogen || mehrereFinger) && r != null && alt != null) {
+                            if ((gezogen || gezoomt) && r != null && alt != null) {
                                 val schub = finger.positionChange()
                                 neu = r.verschoben(alt, schub.x, schub.y)
                             }
@@ -160,6 +176,21 @@ fun Spielfeld(
                         if (neu != null && neu != alt) {
                             lokal = neu
                             aktSetzen(neu)
+                        }
+
+                        // Ein Finger liegt ruhig, ein zweiter tippt: das Feld unter ihm fixieren.
+                        val haelt = unten.size == 1 && unten.first().id == erster.id
+                        if (haelt && !gezogen && !gezoomt && !abgebrochen && weitere.size >= 1) {
+                            for (finger in ereignis.changes) {
+                                val start = weitere[finger.id] ?: continue
+                                if (finger.pressed || !finger.previousPressed) continue
+                                if (start.uptimeMillis - erster.uptimeMillis < ERST_HALTEN_MS) continue
+                                if (finger.uptimeMillis - start.uptimeMillis >= TIPPEN_BIS_MS) continue
+                                val rechner = aktRechner ?: continue
+                                val s = lokal ?: continue
+                                val feld = rechner.feld(s, start.position.x, start.position.y)
+                                if (feld >= 0) aktAntippen(feld, true)
+                            }
                         }
                         ereignis.changes.forEach { it.consume() }
                         if (unten.isEmpty()) break
@@ -169,9 +200,7 @@ fun Spielfeld(
                         val s = lokal
                         if (r != null && s != null) {
                             val feld = r.feld(s, erster.position.x, erster.position.y)
-                            if (feld >= 0) {
-                                aktAntippen(feld, rechteTaste || gehaltenBeimAufsetzen || aktGehalten())
-                            }
+                            if (feld >= 0) aktAntippen(feld, rechteTaste || aktFixieren())
                         }
                     }
                 }
@@ -180,6 +209,12 @@ fun Spielfeld(
         if (sicht != null) zeichne(spiel, sicht, sprung, leuchten.value)
     }
 }
+
+/** So lange liegt der erste Finger mindestens, bevor der zweite zum Fixieren tippt. */
+private const val ERST_HALTEN_MS = 100L
+
+/** Länger aufliegen ist kein Antippen mehr. */
+private const val TIPPEN_BIS_MS = 500L
 
 /** Rechte Maustaste, etwa an DeX. Der Stift verhält sich wie ein Finger, seine Taste zählt nicht. */
 private fun PointerEvent.mitRechterMaustaste(): Boolean =

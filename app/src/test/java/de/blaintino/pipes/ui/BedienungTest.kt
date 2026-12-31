@@ -92,8 +92,6 @@ class BedienungTest {
     private fun mitte(name: String) =
         regel.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot.center
 
-    private fun halteKnopf() = mitte("Halten zum Fixieren")
-
     private fun schaltKnopf() = mitte("Fixieren umschalten")
 
     private fun warteSekunden(s: Long) = ShadowSystemClock.advanceBy(Duration.ofSeconds(s))
@@ -377,24 +375,86 @@ class BedienungTest {
         assertEquals(1, spiel.zuege)
     }
 
+    /** Erster Finger auf [halt], nach [warten] ms tippt der zweite auf [ziel]. */
+    private fun haltenUndTippen(halt: Offset, ziel: Offset, warten: Long = 200, dauer: Long = 80) {
+        regel.onRoot().performTouchInput {
+            down(0, halt)
+            advanceEventTime(warten)
+            down(1, ziel)
+            advanceEventTime(dauer)
+            up(1)
+            up(0)
+        }
+        regel.waitForIdle()
+    }
+
     @Test
     fun haltenUndMitZweitemFingerAntippenFixiert() {
         val vorher = spiel.zustand(3)
-        val knopf = halteKnopf()
-        val punkt = ort(3)
-        regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
-        regel.waitForIdle()
+        val ansicht = modell.ansicht
+        haltenUndTippen(ort(20), ort(3))
         assertTrue(spiel.istFest(3))
+        assertFalse(spiel.istFest(20))
         assertEquals(vorher, spiel.zustand(3))
+        assertEquals(0, spiel.zuege)
+        assertEquals(ansicht, modell.ansicht)
 
         // Ohne Halten dreht ein fixiertes Feld nicht.
-        regel.onRoot().performTouchInput { down(punkt); up() }
-        regel.waitForIdle()
+        tippeFeld(3)
         assertEquals(vorher, spiel.zustand(3))
 
-        regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
+        haltenUndTippen(ort(20), ort(3))
+        assertFalse(spiel.istFest(3))
+    }
+
+    @Test
+    fun mehrereFelderBeiEinemHalten() {
+        val halt = ort(20)
+        val a = ort(3)
+        val b = ort(4)
+        regel.onRoot().performTouchInput {
+            down(0, halt)
+            advanceEventTime(200)
+            down(1, a)
+            up(1)
+            advanceEventTime(100)
+            down(1, b)
+            up(1)
+            // Leichtes Zittern des ruhenden Fingers verschiebt nichts.
+            moveBy(0, Offset(12f, 0f))
+            up(0)
+        }
+        regel.waitForIdle()
+        assertTrue(spiel.istFest(3) && spiel.istFest(4))
+        assertEquals(0, spiel.zuege)
+    }
+
+    @Test
+    fun zweiFingerZugleichOderLangeFixierenNicht() {
+        haltenUndTippen(ort(20), ort(3), warten = 0)
+        haltenUndTippen(ort(20), ort(3), dauer = 900)
+        assertFalse(spiel.istFest(3))
+        assertEquals(0, spiel.zuege)
+    }
+
+    @Test
+    fun zoomenFixiertNicht() {
+        val halt = ort(20)
+        val ziel = ort(3)
+        regel.onRoot().performTouchInput {
+            down(0, halt)
+            advanceEventTime(200)
+            down(1, ziel)
+            repeat(4) {
+                updatePointerBy(1, Offset(40f, 0f))
+                move()
+            }
+            up(1)
+            up(0)
+        }
         regel.waitForIdle()
         assertFalse(spiel.istFest(3))
+        assertEquals(0, spiel.zuege)
     }
 
     @Test
@@ -515,20 +575,6 @@ class BedienungTest {
         tippeFeld(7)
         assertFalse(spiel.istFest(7))
         assertEquals(1, spiel.zuege)
-    }
-
-    @Test
-    fun halteKnopfSchaltetNie() {
-        tippeKnopf(halteKnopf())
-        tippeKnopf(halteKnopf(), dauer = 900)
-        assertFalse(modell.fixierenAn)
-        tippeFeld(3)
-        assertFalse(spiel.istFest(3))
-
-        regel.onRoot().performTouchInput { down(halteKnopf()); cancel() }
-        regel.waitForIdle()
-        tippeFeld(4)
-        assertFalse(spiel.istFest(4))
     }
 
     @Test

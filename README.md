@@ -9,7 +9,7 @@ drehen, bis alle mit der Quelle in der Mitte verbunden sind. Keine offenen Ansch
 |---|---|
 | Drehen (90° im Uhrzeigersinn) | Kachel antippen |
 | Fixieren / lösen, dauerhaft | „Fixieren: aus“ antippen (an), Kacheln antippen, wieder antippen (aus) |
-| Fixieren / lösen, nur kurz | „Halten zum Fixieren“ gedrückt halten und dabei Kacheln antippen |
+| Fixieren / lösen, nur kurz | Einen Finger ruhig auf dem Spielfeld halten, mit einem zweiten Kacheln antippen |
 | Verschieben | ziehen |
 | Zoomen | mit zwei Fingern |
 | Tipp | springt zuerst zu falsch fixierten Feldern, dann zu versorgten, aber falsch gedrehten (beides rot, die Gewinnanzeige zählt mit), sonst zu offenen Stellen (weiß) |
