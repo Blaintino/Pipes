@@ -5,8 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,18 +32,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -66,7 +59,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var wahl by remember { mutableStateOf(Wahl(false, false, 15, 15)) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var neustartFragen by remember { mutableStateOf(false) }
-    var gehalten by remember { mutableStateOf(false) }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
     val verdeckt = menueOffen || eigeneOffen || anleitungOffen || nachfrage != null || neustartFragen
@@ -95,7 +87,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     spiel = spiel,
                     ansicht = modell.ansicht,
                     ansichtSetzen = { modell.ansicht = it },
-                    wirdGehalten = { gehalten || modell.fixierenAn },
+                    fixierenAn = { modell.fixierenAn },
                     antippen = modell::antippen,
                     modifier = Modifier.fillMaxSize(),
                     sprung = modell.sprung,
@@ -154,7 +146,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
         // Nach "Ansehen" holt ein Tipp auf "Gelöst!" die Anzeige zurück.
         Status(spiel, Modifier.fillMaxWidth()) { modell.gewinnAusgeblendet = false }
         SchaltKnopf(an = modell.fixierenAn, umschalten = { modell.fixierenAn = !modell.fixierenAn })
-        HalteKnopf(gehalten = gehalten, setzen = { gehalten = it })
     }
 
     Box(Modifier.fillMaxSize().background(Farben.hintergrund)) {
@@ -341,47 +332,6 @@ private fun SchaltKnopf(an: Boolean, umschalten: () -> Unit) {
     ) {
         Text(
             if (an) "Fixieren: an" else "Fixieren: aus",
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
-}
-
-/** Fixiert nur, solange der Finger darauf liegt; der zweite Finger tippt dann auf dem Spielfeld. */
-@Composable
-private fun HalteKnopf(gehalten: Boolean, setzen: (Boolean) -> Unit) {
-    val aktSetzen by rememberUpdatedState(setzen)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .background(if (gehalten) Farben.fixierGehalten else Color.Transparent, CircleShape)
-            .border(2.dp, Farben.fixierRand, CircleShape)
-            .semantics {
-                contentDescription = "Halten zum Fixieren"
-                stateDescription = if (gehalten) "gehalten" else "los"
-                role = Role.Button
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val unten = awaitFirstDown()
-                    unten.consume()
-                    aktSetzen(true)
-                    try {
-                        do {
-                            val ereignis = awaitPointerEvent()
-                            ereignis.changes.forEach { it.consume() }
-                        } while (ereignis.changes.any { it.pressed })
-                    } finally {
-                        aktSetzen(false)
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            if (gehalten) "Felder antippen" else "Halten zum Fixieren",
             color = Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
