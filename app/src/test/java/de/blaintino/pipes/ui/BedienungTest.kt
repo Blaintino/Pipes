@@ -89,8 +89,12 @@ class BedienungTest {
         )
     }
 
-    private fun fixierKnopf() =
-        regel.onNodeWithContentDescription("Fixieren").fetchSemanticsNode().boundsInRoot.center
+    private fun mitte(name: String) =
+        regel.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot.center
+
+    private fun halteKnopf() = mitte("Halten zum Fixieren")
+
+    private fun schaltKnopf() = mitte("Fixieren umschalten")
 
     private fun warteSekunden(s: Long) = ShadowSystemClock.advanceBy(Duration.ofSeconds(s))
 
@@ -376,7 +380,7 @@ class BedienungTest {
     @Test
     fun haltenUndMitZweitemFingerAntippenFixiert() {
         val vorher = spiel.zustand(3)
-        val knopf = fixierKnopf()
+        val knopf = halteKnopf()
         val punkt = ort(3)
         regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
         regel.waitForIdle()
@@ -492,14 +496,13 @@ class BedienungTest {
         regel.waitForIdle()
     }
 
-    private fun tippeKnopf() {
-        val knopf = fixierKnopf()
-        regel.onRoot().performTouchInput { down(knopf); advanceEventTime(100); up() }
+    private fun tippeKnopf(knopf: Offset = schaltKnopf(), dauer: Long = 100) {
+        regel.onRoot().performTouchInput { down(knopf); advanceEventTime(dauer); up() }
         regel.waitForIdle()
     }
 
     @Test
-    fun knopfKurzAntippenSchaltetUm() {
+    fun schalterSchaltetUmAuchBeiLangemDruck() {
         tippeKnopf()
         regel.onNodeWithText("Fixieren: an").assertIsDisplayed()
         tippeFeld(3)
@@ -507,7 +510,7 @@ class BedienungTest {
         assertTrue(spiel.istFest(3) && spiel.istFest(4))
         assertEquals(0, spiel.zuege)
 
-        tippeKnopf()
+        tippeKnopf(dauer = 900)
         regel.onNodeWithText("Fixieren: aus").assertIsDisplayed()
         tippeFeld(7)
         assertFalse(spiel.istFest(7))
@@ -515,22 +518,17 @@ class BedienungTest {
     }
 
     @Test
-    fun langHaltenOderBenutztesHaltenSchaltetNicht() {
-        val knopf = fixierKnopf()
-        regel.onRoot().performTouchInput { down(knopf); advanceEventTime(900); up() }
-        regel.waitForIdle()
+    fun halteKnopfSchaltetNie() {
+        tippeKnopf(halteKnopf())
+        tippeKnopf(halteKnopf(), dauer = 900)
         assertFalse(modell.fixierenAn)
+        tippeFeld(3)
+        assertFalse(spiel.istFest(3))
 
-        // Schnell, aber mit einem Feld dazwischen: das war Halten.
-        val punkt = ort(3)
-        regel.onRoot().performTouchInput { down(0, knopf); down(1, punkt); up(1); up(0) }
+        regel.onRoot().performTouchInput { down(halteKnopf()); cancel() }
         regel.waitForIdle()
-        assertTrue(spiel.istFest(3))
-        assertFalse(modell.fixierenAn)
-
-        regel.onRoot().performTouchInput { down(knopf); cancel() }
-        regel.waitForIdle()
-        assertFalse(modell.fixierenAn)
+        tippeFeld(4)
+        assertFalse(spiel.istFest(4))
     }
 
     @Test
