@@ -67,8 +67,6 @@ fun Spielbildschirm(modell: SpielViewModel) {
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
     var neustartFragen by remember { mutableStateOf(false) }
     var gehalten by remember { mutableStateOf(false) }
-    // Wurde während des Haltens ein Feld angetippt, war der Druck kein Umschalten.
-    var beimHaltenBenutzt by remember { mutableStateOf(false) }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
     val verdeckt = menueOffen || eigeneOffen || anleitungOffen || nachfrage != null || neustartFragen
@@ -98,10 +96,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     ansicht = modell.ansicht,
                     ansichtSetzen = { modell.ansicht = it },
                     wirdGehalten = { gehalten || modell.fixierenAn },
-                    antippen = { feldNr, fixieren ->
-                        if (gehalten) beimHaltenBenutzt = true
-                        modell.antippen(feldNr, fixieren)
-                    },
+                    antippen = modell::antippen,
                     modifier = Modifier.fillMaxSize(),
                     sprung = modell.sprung,
                     sprungBeendet = modell::sprungBeendet,
@@ -136,6 +131,15 @@ fun Spielbildschirm(modell: SpielViewModel) {
         ) {
             Text("Züge: ${spiel?.zuege ?: 0}", color = Farben.schriftLeise, fontSize = 15.sp)
             OutlinedButton(
+                onClick = modell::tipp,
+                enabled = spiel?.geloest == false,
+                modifier = Modifier.height(40.dp).semantics { contentDescription = "Tipp geben" },
+                border = BorderStroke(1.dp, Farben.rand),
+                contentPadding = PaddingValues(horizontal = 24.dp),
+            ) {
+                Text("Tipp", color = if (spiel?.geloest == false) Farben.schrift else Farben.rand, fontSize = 14.sp)
+            }
+            OutlinedButton(
                 onClick = ::menueOeffnen,
                 modifier = Modifier.height(40.dp).testTag("neues-spiel"),
                 border = BorderStroke(1.dp, Farben.rand),
@@ -149,27 +153,8 @@ fun Spielbildschirm(modell: SpielViewModel) {
     val bedienung: @Composable () -> Unit = {
         // Nach "Ansehen" holt ein Tipp auf "Gelöst!" die Anzeige zurück.
         Status(spiel, Modifier.fillMaxWidth()) { modell.gewinnAusgeblendet = false }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FixierKnopf(
-                an = modell.fixierenAn,
-                gehalten = gehalten,
-                setzen = {
-                    if (it) beimHaltenBenutzt = false
-                    gehalten = it
-                },
-                kurzGetippt = { if (!beimHaltenBenutzt) modell.fixierenAn = !modell.fixierenAn },
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedButton(
-                onClick = modell::tipp,
-                enabled = spiel?.geloest == false,
-                modifier = Modifier.height(56.dp).semantics { contentDescription = "Tipp geben" },
-                border = BorderStroke(1.dp, Farben.rand),
-                contentPadding = PaddingValues(horizontal = 24.dp),
-            ) {
-                Text("Tipp", color = if (spiel?.geloest == false) Farben.schrift else Farben.rand, fontSize = 16.sp)
-            }
-        }
+        SchaltKnopf(an = modell.fixierenAn, umschalten = { modell.fixierenAn = !modell.fixierenAn })
+        HalteKnopf(gehalten = gehalten, setzen = { gehalten = it })
     }
 
     Box(Modifier.fillMaxSize().background(Farben.hintergrund)) {
@@ -340,64 +325,63 @@ internal fun Chip(name: String, gewaehlt: Boolean, modifier: Modifier, onClick: 
     }
 }
 
-/** Länger gedrückt gilt als "gehalten" und schaltet nicht um. */
-private const val KURZ_BIS_MS = 500
-
-/**
- * Kurz antippen schaltet das Fixieren ein und aus. Gehalten gilt es, solange der Finger darauf
- * liegt; der zweite Finger tippt dann auf dem Spielfeld.
- */
+/** Schaltet das Fixieren ein und aus, egal wie lange gedrückt wird. */
 @Composable
-private fun FixierKnopf(
-    an: Boolean,
-    gehalten: Boolean,
-    setzen: (Boolean) -> Unit,
-    kurzGetippt: () -> Unit,
-    modifier: Modifier,
-) {
+private fun SchaltKnopf(an: Boolean, umschalten: () -> Unit) {
+    OutlinedButton(
+        onClick = umschalten,
+        modifier = Modifier.fillMaxWidth().height(56.dp).semantics {
+            contentDescription = "Fixieren umschalten"
+            stateDescription = if (an) "an" else "aus"
+        },
+        border = BorderStroke(2.dp, Farben.fixierRand),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (an) Farben.fixierGehalten else Color.Transparent,
+        ),
+    ) {
+        Text(
+            if (an) "Fixieren: an" else "Fixieren: aus",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+/** Fixiert nur, solange der Finger darauf liegt; der zweite Finger tippt dann auf dem Spielfeld. */
+@Composable
+private fun HalteKnopf(gehalten: Boolean, setzen: (Boolean) -> Unit) {
     val aktSetzen by rememberUpdatedState(setzen)
-    val aktGetippt by rememberUpdatedState(kurzGetippt)
     Box(
-        modifier
+        Modifier
+            .fillMaxWidth()
             .height(56.dp)
-            .background(if (gehalten || an) Farben.fixierGehalten else Color.Transparent, CircleShape)
+            .background(if (gehalten) Farben.fixierGehalten else Color.Transparent, CircleShape)
             .border(2.dp, Farben.fixierRand, CircleShape)
             .semantics {
-                contentDescription = "Fixieren"
-                stateDescription = if (gehalten) "gehalten" else if (an) "an" else "aus"
+                contentDescription = "Halten zum Fixieren"
+                stateDescription = if (gehalten) "gehalten" else "los"
                 role = Role.Button
-                // Für Bedienungshilfen, die keine Gesten auslösen.
-                onClick {
-                    aktGetippt()
-                    true
-                }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val unten = awaitFirstDown()
                     unten.consume()
                     aktSetzen(true)
-                    var kurz = false
                     try {
                         do {
                             val ereignis = awaitPointerEvent()
-                            val finger = ereignis.changes.firstOrNull { it.id == unten.id }
-                            // Schon verbraucht heißt: Das System hat die Geste abgebrochen.
-                            if (finger != null && !finger.pressed && !finger.isConsumed) {
-                                kurz = finger.uptimeMillis - unten.uptimeMillis < KURZ_BIS_MS
-                            }
                             ereignis.changes.forEach { it.consume() }
                         } while (ereignis.changes.any { it.pressed })
                     } finally {
                         aktSetzen(false)
                     }
-                    if (kurz) aktGetippt()
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (gehalten) "Felder antippen" else if (an) "Fixieren: an" else "Fixieren: aus",
+            if (gehalten) "Felder antippen" else "Halten zum Fixieren",
             color = Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,

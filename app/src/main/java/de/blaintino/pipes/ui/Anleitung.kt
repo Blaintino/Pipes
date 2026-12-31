@@ -83,7 +83,7 @@ private fun ColumnScope.Inhalt() {
     Punkt("Drehen", "Feld antippen, es dreht sich im Uhrzeigersinn.")
     Punkt(
         "Fixieren",
-        "Den Knopf kurz antippen schaltet ein und aus. Gehalten gilt er, solange dein Finger darauf " +
+        "„Fixieren: an/aus“ schaltet um. „Halten zum Fixieren“ gilt nur, solange dein Finger darauf " +
             "liegt. Fixierte Felder sind braun hinterlegt und drehen sich nicht.",
     )
     Punkt("Ansicht", "Ziehen verschiebt, zwei Finger zoomen.")
