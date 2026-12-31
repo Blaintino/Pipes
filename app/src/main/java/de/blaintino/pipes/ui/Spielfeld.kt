@@ -1,5 +1,7 @@
 package de.blaintino.pipes.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
@@ -226,6 +228,24 @@ private fun DrawScope.zeichne(spiel: Spiel, sicht: Ansicht, markiert: Sprung?, s
                 val licht = if (markiert.falsch) Farben.rohrKonflikt else Color.White
                 drawRoundRect(licht, ursprung, Size(seite, seite), ecke, alpha = staerke * 0.35f)
                 drawRoundRect(licht, ursprung, Size(seite, seite), ecke, alpha = staerke, style = Stroke(seite * 0.09f))
+            }
+        }
+    }
+}
+
+/** Die ersten [spalten] × [zeilen] Felder eines Spiels, fest und unbedienbar: für die Anleitung. */
+@Composable
+internal fun Ausschnitt(spiel: Spiel, spalten: Int, zeilen: Int, zelle: Dp) {
+    Canvas(Modifier.size(zelle * spalten, zelle * zeilen)) {
+        val weite = zelle.toPx()
+        val seite = weite - 2.dp.toPx()
+        for (zeile in 0 until zeilen) {
+            for (spalte in 0 until spalten) {
+                val i = zeile * spiel.breite + spalte
+                val ursprung = Offset(spalte * weite + 1.dp.toPx(), zeile * weite + 1.dp.toPx())
+                val grund = if (spiel.quellfarbe(i) != 0) Farben.quellkachel else Farben.kachel
+                drawRoundRect(grund, ursprung, Size(seite, seite), CornerRadius(4.dp.toPx()))
+                zeichneKachel(spiel, i, ursprung + Offset(seite / 2, seite / 2), seite, grund)
             }
         }
     }

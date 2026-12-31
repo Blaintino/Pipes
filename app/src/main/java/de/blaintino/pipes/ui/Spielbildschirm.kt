@@ -62,14 +62,16 @@ fun Spielbildschirm(modell: SpielViewModel) {
     val spiel = modell.spiel
     var menueOffen by rememberSaveable { mutableStateOf(false) }
     var eigeneOffen by rememberSaveable { mutableStateOf(false) }
-    var wahl by remember { mutableStateOf(Wahl(false, false, false, false, 15, 15)) }
+    var anleitungOffen by rememberSaveable { mutableStateOf(false) }
+    var wahl by remember { mutableStateOf(Wahl(false, false, 15, 15)) }
     var nachfrage by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var neustartFragen by remember { mutableStateOf(false) }
     var gehalten by remember { mutableStateOf(false) }
     // Wurde während des Haltens ein Feld angetippt, war der Druck kein Umschalten.
     var beimHaltenBenutzt by remember { mutableStateOf(false) }
 
     // Solange etwas über dem Spielfeld liegt, spielt niemand.
-    val verdeckt = menueOffen || eigeneOffen || nachfrage != null
+    val verdeckt = menueOffen || eigeneOffen || anleitungOffen || nachfrage != null || neustartFragen
     LaunchedEffect(verdeckt) { modell.spielfeldVerdeckt(verdeckt) }
 
     // Vor dem Verwerfen eines begonnenen Rätsels nachfragen.
@@ -79,7 +81,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
 
     fun menueOeffnen() {
         // Vorausgewählt ist, was gerade gespielt wird.
-        wahl = Wahl(modell.zweiFarben, modell.rundum, modell.wechsler, modell.mischer, spiel?.breite ?: 15, spiel?.hoehe ?: 15)
+        wahl = Wahl(modell.zweiFarben, modell.rundum, spiel?.breite ?: 15, spiel?.hoehe ?: 15)
         menueOffen = true
     }
 
@@ -211,7 +213,7 @@ fun Spielbildschirm(modell: SpielViewModel) {
                     val w = wahl
                     verwerfen(modell.stand(w.zweiFarben)) {
                         menueOffen = false
-                        modell.starten(w.zweiFarben, w.rundum, w.wechsler, w.mischer, w.breite, w.hoehe)
+                        modell.starten(w.zweiFarben, w.rundum, w.breite, w.hoehe)
                     }
                 },
                 weiterspielen = if (laufend != null && !laufend.geloest) {
@@ -232,9 +234,44 @@ fun Spielbildschirm(modell: SpielViewModel) {
                 } else {
                     null
                 },
+                anleitung = { anleitungOffen = true },
+                neustart = if (spiel != null && !modell.erzeugtGerade) {
+                    {
+                        if (spiel.angefangen) {
+                            neustartFragen = true
+                        } else {
+                            menueOffen = false
+                            modell.neustart()
+                        }
+                    }
+                } else {
+                    null
+                },
                 schliessen = { menueOffen = false },
             )
         }
+        if (anleitungOffen) {
+            BackHandler { anleitungOffen = false }
+            Anleitung { anleitungOffen = false }
+        }
+    }
+
+    if (neustartFragen) {
+        AlertDialog(
+            onDismissRequest = { neustartFragen = false },
+            title = { Text("Rätsel neu starten?") },
+            text = { Text("Alle Drehungen und Fixierungen gehen verloren. Zeit und Tipps zählen weiter.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    neustartFragen = false
+                    menueOffen = false
+                    modell.neustart()
+                }) { Text("Neu starten") }
+            },
+            dismissButton = {
+                TextButton(onClick = { neustartFragen = false }) { Text("Weiterspielen") }
+            },
+        )
     }
 
     nachfrage?.let { aktion ->

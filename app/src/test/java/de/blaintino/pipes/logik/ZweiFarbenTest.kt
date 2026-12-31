@@ -288,6 +288,53 @@ class ZweiFarbenTest {
     }
 
     @Test
+    fun neustartStelltDenAnfangWiederHer() {
+        val zufall = Random(5)
+        val anfang = GeneratorZwei.erzeugeGemischt(9, 9, zufall)
+        var gespielt = anfang.mitZeit(7000).mitTipp(3)
+        repeat(30) { gespielt = gespielt.gedreht(zufall.nextInt(81)) }
+        gespielt = gespielt.fixierungGewechselt(4)
+        val neu = Spiel.laden(gespielt.speichern())!!.neugestartet()
+        assertArrayEquals(anfang.zustaende(), neu.zustaende())
+        assertEquals(0, neu.zuege)
+        assertEquals(7000, neu.zeit)
+        assertEquals(1, neu.tipps)
+        assertTrue((0 until 81).none { neu.istFest(it) })
+        // Gelöst beginnt alles bei null.
+        val nachLoesung = gespielt.aufgeloest().neugestartet()
+        assertEquals(0, nachLoesung.zeit)
+        assertEquals(0, nachLoesung.tipps)
+        assertTrue(!nachLoesung.aufgedeckt && !nachLoesung.geloest)
+        // Ein alter Stand ohne Startstellungen wird neu verdreht.
+        val alt = gespielt.speichern().split(";").filterNot { it.startsWith("S") }.joinToString(";")
+        val ersatz = Spiel.laden(alt)!!.neugestartet(zufall)
+        assertTrue(!ersatz.geloest && ersatz.zuege == 0)
+        assertArrayEquals(anfang.aufgeloest().zustaende(), ersatz.aufgeloest().zustaende())
+    }
+
+    @Test
+    fun jedesGemischteRaetselHatZweiBausteine() {
+        val zufall = Random(41)
+        val gesehen = HashMap<String, Int>()
+        var boegen = 0
+        for (rund in listOf(false, true)) repeat(60) {
+            val spiel = GeneratorZwei.erzeugeGemischt(9, 9, zufall, rund = rund)
+            val felder = 0 until spiel.anzahl
+            val bruecke = felder.any { istBruecke(spiel.zustand(it)) }
+            boegen += felder.count { spiel.zustand(it) == BRUECKE_NO || spiel.zustand(it) == BRUECKE_OS }
+            val paar = listOfNotNull("B".takeIf { bruecke }, "W".takeIf { spiel.hatWechsler }, "M".takeIf { spiel.hatMischer })
+            gesehen.merge(paar.joinToString(""), 1, Int::plus)
+            assertTrue(felder.any { spiel.tank(it) != 0 })
+            val loeser = spiel.loeser()
+            assertTrue(loeser.loesen())
+            assertArrayEquals(spiel.aufgeloest().zustaende(), loeser.loesung())
+        }
+        println("Paare: $gesehen, Doppelbögen: $boegen")
+        assertEquals(setOf("BW", "BM", "WM"), gesehen.keys)
+        assertTrue(boegen > 0)
+    }
+
+    @Test
     fun wechslerAmRandBringenDieErzeugungNichtZumAbsturz() {
         val zufall = Random(8)
         repeat(300) { GeneratorZwei.erzeuge(4, 4, zufall, mitWechslern = true) }

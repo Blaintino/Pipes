@@ -41,15 +41,13 @@ private val SCHNELLWAHL = listOf(5, 9, 15, 25)
 data class Wahl(
     val zweiFarben: Boolean,
     val rundum: Boolean,
-    val wechsler: Boolean,
-    val mischer: Boolean,
     val breite: Int,
     val hoehe: Int,
 )
 
 /**
  * Blatt von unten mit allem rund um ein neues Spiel. [weiterspielen] ist null, wenn im gewählten
- * Modus nichts anderes läuft; [loesungZeigen] ist null, wenn es nichts zu zeigen gibt.
+ * Modus nichts anderes läuft; [loesungZeigen] ist null, wenn es nichts zu zeigen gibt, [neustart], wenn kein Rätsel da ist.
  */
 @Composable
 fun NeuesSpiel(
@@ -59,6 +57,8 @@ fun NeuesSpiel(
     starten: () -> Unit,
     weiterspielen: (() -> Unit)?,
     loesungZeigen: (() -> Unit)?,
+    anleitung: () -> Unit,
+    neustart: (() -> Unit)?,
     schliessen: () -> Unit,
 ) {
     Box(
@@ -82,7 +82,12 @@ fun NeuesSpiel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Neues Spiel", color = Farben.schrift, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Neues Spiel", color = Farben.schrift, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = anleitung, modifier = Modifier.align(Alignment.CenterEnd)) {
+                    Text("Anleitung", color = Farben.rohrVerbunden, fontSize = 15.sp)
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("Klassisch", !wahl.zweiFarben, Modifier.weight(1f)) { waehlen(wahl.copy(zweiFarben = false)) }
                 Chip("Zwei Farben", wahl.zweiFarben, Modifier.weight(1f)) { waehlen(wahl.copy(zweiFarben = true)) }
@@ -99,14 +104,6 @@ fun NeuesSpiel(
             }
             // Kein dritter Modus, sondern Zusätze: deshalb abgesetzt und als Schalter.
             Zusatz("Rundum", "Feld ohne Rand, für beide Modi", wahl.rundum) { waehlen(wahl.copy(rundum = it)) }
-            if (wahl.zweiFarben) {
-                Zusatz("Farbwechsler", "Tauscht Türkis und Violett, nur bei Zwei Farben", wahl.wechsler) {
-                    waehlen(wahl.copy(wechsler = it))
-                }
-                Zusatz("Mischer", "Aus Türkis und Violett wird Gold, ab 5×5", wahl.mischer) {
-                    waehlen(wahl.copy(mischer = it))
-                }
-            }
             Button(onClick = starten, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Starten", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
@@ -118,6 +115,9 @@ fun NeuesSpiel(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { loesungZeigen?.invoke() }, enabled = loesungZeigen != null) {
                     Text("Lösung zeigen", color = Farben.schriftLeise, fontSize = 15.sp)
+                }
+                TextButton(onClick = { neustart?.invoke() }, enabled = neustart != null) {
+                    Text("Neustart", color = Farben.schriftLeise, fontSize = 15.sp)
                 }
                 TextButton(onClick = schliessen) {
                     Text("Abbrechen", color = Farben.schriftLeise, fontSize = 15.sp)

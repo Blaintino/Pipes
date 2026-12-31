@@ -55,8 +55,6 @@ class BedienungTest {
         regel.runOnUiThread {
             modell.modus(false)
             modell.rundumSetzen(false)
-            modell.wechslerSetzen(false)
-            modell.mischerSetzen(false)
             modell.neu(5, 5)
         }
         warten(5)
@@ -327,30 +325,42 @@ class BedienungTest {
     }
 
     @Test
-    fun farbwechslerNurBeiZweiFarbenWaehlbar() {
+    fun zweiFarbenWuerfeltDieBausteine() {
         menue()
-        regel.onNodeWithText("Farbwechsler").assertDoesNotExist()
         klick("Zwei Farben")
-        klick("Farbwechsler")
+        regel.onNodeWithText("Farbwechsler").assertDoesNotExist()
+        regel.onNodeWithText("Mischer").assertDoesNotExist()
         klick("Starten")
         bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
         regel.waitForIdle()
-        assertTrue(spiel.hatWechsler)
+        assertTrue(spiel.hatWechsler || spiel.hatMischer)
         selbstLoesen()
         assertTrue(spiel.geloest)
     }
 
     @Test
-    fun mischerWaehlenUndLoesen() {
+    fun anleitungOeffnenUndZurueckInsMenue() {
         menue()
-        klick("Zwei Farben")
-        klick("Mischer")
-        klick("Starten")
-        bisFertig { !modell.erzeugtGerade && modell.spiel?.zweiFarben == true }
+        klick("Anleitung")
+        regel.onNodeWithTag("anleitung").assertExists()
+        regel.onNodeWithText("Mischer").assertExists()
+        klick("Zurück")
+        regel.onNodeWithTag("anleitung").assertDoesNotExist()
+        regel.onNodeWithText("Starten").assertExists()
+    }
+
+    @Test
+    fun neustartNachRueckfrage() {
+        val vorher = spiel.speichern().split(";")[4]
+        regel.runOnUiThread { repeat(4) { modell.antippen(it, false) } }
+        regel.runOnUiThread { modell.antippen(0, false) }
         regel.waitForIdle()
-        assertTrue(spiel.hatMischer)
-        selbstLoesen()
-        assertTrue(spiel.geloest)
+        menue()
+        klick("Neustart")
+        klick("Neu starten")
+        assertEquals(0, spiel.zuege)
+        assertEquals(vorher, spiel.speichern().split(";")[4])
+        regel.onNodeWithText("Starten").assertDoesNotExist()
     }
 
     @Test
